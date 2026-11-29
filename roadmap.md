@@ -1,5 +1,11 @@
 # SSMS Roadmap
 
+## Current request: strict school and department report isolation
+- [ ] Stop automatic sample generation for real schools and repair legacy generated samples safely
+- [ ] Enforce record ownership on tenant loading, writes, and every report source
+- [ ] Test two registered schools and Chairperson sessions across all four departments
+- [ ] Run full tests, inspect automatic checks, and verify signed-in reports and reload
+
 ## Current request: local report initialization and filters
 - [ ] Complete deterministic demo report samples without changing real-school records
 - [ ] Normalize date filters and add safe empty-state recovery
