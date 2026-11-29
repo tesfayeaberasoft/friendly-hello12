@@ -8,6 +8,7 @@ import { countsTowardBalance } from './finance';
 import { moduleKinds } from './phase3';
 import { t } from '@/i18n';
 import { daysInEthMonth, ethToIso, toEthiopian } from '@/lib/ethiopian-calendar';
+import { ownedDbData } from './record-ownership';
 
 export type ReportDepartment = keyof typeof t.reports.departments;
 export type ReportKind = keyof typeof t.reports.kinds;
@@ -49,7 +50,10 @@ export function normalizeReportDate(value: string): string | null {
   if (date.getUTCFullYear() !== year || date.getUTCMonth() + 1 !== month || date.getUTCDate() !== day) return null;
   return date.toISOString().slice(0, 10);
 }
-export function reportDates(db: DbData, kind: ReportKind): string[] {
+export function reportDates(input: DbData, kind: ReportKind): string[] {
+  const scope = input as Partial<ReportData>;
+  if (!scope.tenantId) return [];
+  const db = ownedDbData(input, { tenantId: scope.tenantId, slug: scope.tenantSlug ?? null });
   if (kind === 'students') return db.students.map(s => s.joinDate);
   if (kind.endsWith('Attendance')) return db.attendanceSessions.filter(s => attendanceSource(s) === (kind === 'membershipAttendance' ? 'membership' : 'teacher')).map(s => s.date);
   if (kind === 'scores') return db.academicYears.filter(y => db.assessments.some(a => a.academicYearId === y.id)).flatMap(y => [y.startDate, y.endDate]);
@@ -68,7 +72,8 @@ export function defaultReportFilter(db: DbData, department: ReportDepartment, ki
   return { department, kind, period:'annual', year:calendar === 'ethiopian' ? toEthiopian(year, Number(date.slice(5,7)), Number(date.slice(8,10))).year : year, segment:1, classId:'', levelId:'', status:'', calendar };
 }
 /** Authorization precedes querying; consumers receive only the allowed, filtered export payload. */
-export function buildReport(db: ReportData, user: User | undefined, scope: { tenantId:string; slug:string }, f: ReportFilter, generated: string): ReportPayload | null {
+export function buildReport(input: ReportData, user: User | undefined, scope: { tenantId:string; slug:string }, f: ReportFilter, generated: string): ReportPayload | null {
+  const db = ownedDbData(input, scope);
   const w = reportWindow(f.period,f.year,f.segment,f.calendar);
   if (!user || !user.active || db.tenantId !== scope.tenantId || db.tenantSlug !== scope.slug || user.tenantId !== scope.tenantId || (user.schoolSlug && user.schoolSlug !== scope.slug) || !reportDepartments(user.role).includes(f.department) || !REPORT_KINDS[f.department].includes(f.kind) || !w) return null;
   if (f.classId && !db.classes.some(c=>c.id===f.classId)) return null;
@@ -77,7 +82,7 @@ export function buildReport(db: ReportData, user: User | undefined, scope: { ten
   const inDate=(date:string)=>{ const normalized=normalizeReportDate(date); return normalized !== null && normalized>=w.from && normalized<=w.to; };
   const inClass=(classId:string,level?:string)=> (!f.classId||classId===f.classId) && (!f.levelId||level===f.levelId);
   const inStatus=(status:string)=>!f.status||status===f.status;
-  const own=(tenant?:string)=>!tenant || tenant===scope.tenantId;
+  const own=(tenant?:string)=>tenant===scope.tenantId;
   const students=db.students.filter(s=>own(s.tenantId));
   const student=(id:string)=>students.find(s=>s.id===id);
   const className=(id:string)=>db.classes.find(c=>c.id===id)?.name??r.all;

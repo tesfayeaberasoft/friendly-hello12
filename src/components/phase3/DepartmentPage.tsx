@@ -11,6 +11,8 @@ import {
   NotebookPen,
 } from "lucide-react";
 import { useDb } from "@/stores/db";
+import { DEFAULT_TENANT_ID } from "@/lib/rules/tenant-data";
+import { useTenantContext } from "@/context/tenant";
 import { useCurrentUser, useCan } from "@/hooks/use-session";
 import { useUrlTab } from "@/hooks/use-url-tab";
 import { Button } from "@/components/ui/button";
@@ -53,6 +55,9 @@ export function DepartmentPage({ module, quick }: { module: Phase3Module; quick?
   const db = useDb(),
     user = useCurrentUser(),
     manage = useCan(managePermission[module]);
+  const tenant = useTenantContext();
+  const tenantId = tenant?.school?.id ?? (db.tenantSlug === null ? DEFAULT_TENANT_ID : null);
+  const validScope = !!tenantId && (!tenant || (db.tenantId === tenantId && db.tenantSlug === tenant.slug && user?.tenantId === tenantId));
   const [tab] = useUrlTab(["home", ...sections[module]], "home");
   const [query, setQuery] = useState(""),
     [category, setCategory] = useState(""),
@@ -60,10 +65,10 @@ export function DepartmentPage({ module, quick }: { module: Phase3Module; quick?
   const [editor, setEditor] = useState<Phase3Record | null>(null),
     [detail, setDetail] = useState<string | null>(null);
   const [quickInitial] = useState(() =>
-    quick && quick.action !== "browse"
+    validScope && tenantId && quick && quick.action !== "browse"
       ? emptyRecord(
           quick.action === "practice" ? "practice" : "song",
-          db.tenantId ?? "school-baja",
+          tenantId,
           crypto.randomUUID(),
           user,
         )
@@ -77,7 +82,8 @@ export function DepartmentPage({ module, quick }: { module: Phase3Module; quick?
     setStatus("");
   }, [tab]);
   const make = (kind: Phase3Kind, completed = false) => {
-    const record = emptyRecord(kind, db.tenantId ?? "school-baja", crypto.randomUUID(), user);
+    if (!validScope || !tenantId) return;
+    const record = emptyRecord(kind, tenantId, crypto.randomUUID(), user);
     record.date = todayIso();
     record.issueDate = todayIso();
     if (completed) {
@@ -86,8 +92,7 @@ export function DepartmentPage({ module, quick }: { module: Phase3Module; quick?
     }
     setEditor(record);
   };
-  if (!user) return null;
-  const tenantId = db.tenantId ?? "school-baja";
+  if (!user || !validScope || !tenantId) return null;
   const now = new Date().toISOString();
   const all = db.phase3Records.filter(
     (r) =>

@@ -1,5 +1,5 @@
 import type { Phase3Record } from "@/types/phase3";
-import { seedPhase3 } from "@/lib/rules/phase3-seed";
+import { seedPhase3, removeUnusedDepartmentSamples } from "@/lib/rules/phase3-seed";
 import { phase3Error, nextDocumentVersion, moduleForKind as moduleForRecord, messagePublished, audienceIncludes } from "@/lib/rules/phase3";
 import { classOrganization, organizationError, upgradeOrganization } from "@/lib/rules/organization";
 import { can } from "@/lib/permissions";
@@ -29,7 +29,8 @@ import {
 } from "@/lib/rules/assets";
 import { attendanceSource, attendanceRoster, findSessionConflict } from "@/lib/rules/attendance";
 import type { AttendanceInput } from "@/services/api";
-import { activatePhase2Samples } from "@/lib/rules/phase2-seed";
+import { activatePhase2Samples, seedPhase2 } from "@/lib/rules/phase2-seed";
+import { scopeDbData } from "@/lib/rules/record-ownership";
 import { completeReportSamples, restoreReportSamples } from "@/lib/rules/report-seed";
 import { findScheduleConflict, validScore, type ScheduleDraft } from "@/lib/rules/education";
 import { nextStudentCode } from "@/lib/rules/membership";
@@ -189,7 +190,7 @@ export function seedData(): DbData {
  * sample dataset and sample users; every other school starts clean with 3 default classes and its manager.
  */
 function rawTenantSeedData(
-  school: (Pick<School, "slug" | "schoolName"> & Partial<Pick<School, "id">>) | null | undefined,
+  school: Pick<School, "id" | "slug" | "schoolName"> | null | undefined,
   manager?: User,
 ): DbData {
   const base = seedData();
@@ -239,23 +240,28 @@ function rawTenantSeedData(
   };
 }
 
-export function tenantSeedData(school: (Pick<School, "slug" | "schoolName"> & Partial<Pick<School, "id">>) | null | undefined, manager?: User): DbData {
+export function tenantSeedData(school: Pick<School, "id" | "slug" | "schoolName"> | null | undefined, manager?: User): DbData {
   const data = rawTenantSeedData(school, manager);
   const tenantId = school?.id ?? DEFAULT_TENANT_ID;
   data.divisions = data.divisions.map(d => ({ ...d, tenant_id: tenantId }));
   data.levels = data.levels.map(l => ({ ...l, tenant_id: tenantId }));
   upgradeOrganization(data, tenantId);
-  activatePhase2Samples(data, tenantId);
-  delete (data as Partial<DbData>).phase3Records;
-  seedPhase3(data, tenantId);
+  if (!school || isDemoTenant(school.slug)) {
+    activatePhase2Samples(data, tenantId);
+    delete (data as Partial<DbData>).phase3Records;
+    seedPhase3(data, tenantId);
+  } else {
+    seedPhase2(data, tenantId, false);
+  }
   if (school && isDemoTenant(school.slug)) completeReportSamples(data, tenantId, school.slug);
-  return data;
+  return scopeDbData(data, { tenantId, slug: school?.slug ?? null });
 }
 
 /** Storage key of the school whose records are currently loaded. */
 let activeDbKey = LEGACY_DB_KEY;
 /** Slug of the school whose storage slot is currently targeted (used during rehydrate/migrate). */
 let activeDbSlug: string | null = null;
+let activeDbSchool: School | null = null;
 
 export type NewStudent = Omit<Student, "id" | "code" | "enrollments" | "status" | "joinDate"> &
   Partial<Pick<Student, "joinDate">>;
@@ -476,11 +482,19 @@ export function migrateDbData(persisted: unknown, version: number, tenantSlug: s
   if (version < 4 && tenantSlug && !isDemoTenant(tenantSlug)) {
     stripBajaSeedFromTenant(data);
   }
-  const tenantId = tenantSlug ? useTenant.getState().getSchool(tenantSlug)?.id ?? `school-${tenantSlug}` : DEFAULT_TENANT_ID;
+  const tenantId = tenantSlug ? useTenant.getState().getSchool(tenantSlug)?.id ?? (activeDbSchool?.slug === tenantSlug ? activeDbSchool.id : undefined) : DEFAULT_TENANT_ID;
+  if (!tenantId) return data as DbData;
+  const demo = !tenantSlug || isDemoTenant(tenantSlug);
   if (version < 5) upgradeOrganization(data, tenantId);
   // v6 adds per-school Phase 2 samples only where those lists are missing or empty.
-  if (version < 6) activatePhase2Samples(data, tenantId);
-  if (version < 7) seedPhase3(data, tenantId);
+  if (version < 6) {
+    if (demo) activatePhase2Samples(data, tenantId);
+    else seedPhase2(data, tenantId, false);
+  }
+  if (version < 7) {
+    if (demo) seedPhase3(data, tenantId);
+    else data.phase3Records ??= [];
+  }
   if (version < 8) data.attendanceSessions = data.attendanceSessions?.map(session => {
     const role = data.users?.find(u => u.id === session.recordedBy)?.role;
     const source = attendanceSource({ ...session, ...(role ? { recordedByRole: role } : {}) });
@@ -489,12 +503,20 @@ export function migrateDbData(persisted: unknown, version: number, tenantSlug: s
   if (version < 9 && data.users) {
     data.users = data.users.map((u) => (u.tenantId ? u : { ...u, tenantId }));
   }
-  return data as DbData;
+  if (version < 10 && !demo) removeUnusedDepartmentSamples(data, tenantId);
+  return tenantSlug ? scopeDbData(data, { tenantId, slug: tenantSlug }) as DbData : data as DbData;
 }
 
 export const useDb = create<DbState>()(
   persist(
-    (set, get) => {
+    (rawSet, get) => {
+      // Every action shares one ownership boundary, including legacy finance/assets and notifications.
+      const set = (patch: Partial<DbState> | ((state: DbState) => Partial<DbState>)) => rawSet(state => {
+        const next = typeof patch === 'function' ? patch(state) : patch;
+        const tenantId = next.tenantId === undefined ? state.tenantId : next.tenantId;
+        const slug = next.tenantSlug === undefined ? state.tenantSlug : next.tenantSlug;
+        return tenantId ? scopeDbData(next, { tenantId, slug }) : next;
+      });
       const audit = (module: string, action: string, entity: string, entityId: string, details: string) => {
         const actor = currentActor(get().users);
         const log: AuditLog = {
@@ -532,6 +554,7 @@ export const useDb = create<DbState>()(
           }
           activeDbKey = nextKey;
           activeDbSlug = slug;
+          activeDbSchool = school;
           if (
             slug === DEFAULT_TENANT_SLUG &&
             typeof localStorage !== "undefined" &&
@@ -1289,9 +1312,19 @@ export const useDb = create<DbState>()(
     },
     {
       name: "ssms-db-v1",
-      version: 9,
+      version: 10,
       // v5 adds organizational records and links without reseeding accounts or historical values.
       migrate: (persisted, version) => migrateDbData(persisted, version, activeDbSlug),
+      // Missing saved lists come from this school's baseline, never the previous school's live state.
+      merge: (persisted, current) => {
+        const school = activeDbSlug ? activeDbSchool ?? useTenant.getState().getSchool(activeDbSlug) : null;
+        const base = tenantSeedData(school);
+        const saved = persisted && typeof persisted === 'object' ? persisted as Partial<DbData> : {};
+        const data = { ...base, ...saved };
+        const tenantId = school?.id ?? (activeDbSlug ? null : DEFAULT_TENANT_ID);
+        return { ...current, ...(tenantId ? scopeDbData(data, { tenantId, slug: activeDbSlug }) : base),
+          tenantId: school?.id ?? null, tenantSlug: school?.slug ?? null };
+      },
       // Each school persists under its own key (see tenantDbKey) — the key follows activateTenant.
       storage: createJSONStorage(() => ({
         getItem: () => localStorage.getItem(activeDbKey),

@@ -15,3 +15,21 @@ export function seedPhase3(data: Partial<DbData>, tenantId: string): void {
   const meeting={...base('meeting','meeting',p.meeting),actions:owner?[{id:`${tenantId}-action`,title:p.agenda,ownerId:owner.id,deadline:'2026-12-10',resolution:'',status:'planned' as const}]:[]};
   data.phase3Records=[...(songs.length?songs:[song]),...((data.practiceSchedules??[]).length?(data.practiceSchedules??[]).map(r=>({...base('practice',r.id,r.title),date:r.date,startTime:r.startTime,endTime:r.endTime,location:r.location,body:r.trainer,linkedId:r.mezmurIds[0]?`${tenantId}-${r.mezmurIds[0]}`:''})):[{...base('practice','practice',p.practice),linkedId:song.id}]),...(programs.length?programs:[program]),{...base('rehearsal','rehearsal',p.rehearsal),linkedId:program.id}, {...base('message','message',p.announcement),body:p.message,status:'published'},meeting,{...base('minutes','minutes',p.minutes),body:p.resolution,linkedId:meeting.id,actions:meeting.actions},{...base('document','document',p.document),body:p.message,category:'letter'}];
 }
+
+/** Remove only untouched, unfinished fallback fixtures from old real-school workspaces. */
+export function removeUnusedDepartmentSamples(data: Partial<DbData>, tenantId: string): void {
+  if (!data.phase3Records?.length) return;
+  const generated: Partial<DbData> = { ...data };
+  delete generated.phase3Records;
+  seedPhase3(generated, tenantId);
+  const signature = (record: Phase3Record) => JSON.stringify(Object.entries(record)
+    .filter(([key]) => !['createdAt', 'updatedAt', 'tenantId', 'schoolSlug'].includes(key))
+    .sort(([a], [b]) => a.localeCompare(b)));
+  const unfinished = new Set(['planned', 'draft', 'active']);
+  data.phase3Records = data.phase3Records.filter(record => {
+    if (!record.id.startsWith(`${tenantId}-p3-`) || !unfinished.has(record.status)
+      || record.createdAt !== record.updatedAt) return true;
+    const fixture = generated.phase3Records?.find(row => row.id === record.id);
+    return !fixture || signature(record) !== signature(fixture);
+  });
+}

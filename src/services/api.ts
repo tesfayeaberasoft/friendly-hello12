@@ -90,11 +90,12 @@ route("POST", "/auth/login", (_, body) => {
     const matchedMgr = findAssignedManager(managers, school, username);
     if (matchedMgr) {
       if (password.trim() !== (matchedMgr.password ?? "").trim()) return errR(t.login.invalid, 401);
+      useDb.getState().activateTenant(school, { ...managerToUser(matchedMgr), schoolSlug: school.slug });
       return okR<LoginResponse>({ token: `mgr.${uuid()}`, user: { ...managerToUser(matchedMgr), schoolSlug: school.slug } });
     }
     const assignedMgr = managers.find((m) => m.schoolId === school.id);
     // Ensure we validate only against this tenant's own user list, never Baja's or another school's.
-    if (useDb.getState().tenantSlug !== school.slug) {
+    if (useDb.getState().tenantSlug !== school.slug || useDb.getState().tenantId !== school.id) {
       useDb.getState().activateTenant(school, assignedMgr ? managerToUser(assignedMgr) : undefined);
     }
   }

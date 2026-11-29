@@ -54,3 +54,5 @@ use the editor.
 - Phase 4 reports: one `ReportsPage` (components/reports) serves `/reports` and each department page's in-place `DepartmentReportAction`; `buildReport` in `src/lib/rules/reports.ts` authorizes tenant+department before filtering, so heads stay limited to their own data.
 - Report samples are completed only for explicitly designated demo tenants; empty-state restoration fills missing sources without replacing records or credentials, so real-school datasets remain clean.
 - Report windows use an explicit calendar and normalized Gregorian storage dates; undated assessments use academic-year overlap, so valid records are not silently dropped by period or calendar differences.
+- Every store write and tenant rehydration passes through `scopeDbData`; reports use strict `ownedDbData` selectors for rows, joins and default dates, so foreign/unowned records never enter queries and incomplete storage cannot inherit the previous school.
+- Synthetic Phase 2/3 samples run only in explicit demo scopes; real-school upgrades retain edited and finalized records and remove only identifiable untouched unfinished fallback fixtures.

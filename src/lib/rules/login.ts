@@ -34,11 +34,10 @@ export function findAssignedManager<M extends { id: string; schoolId: string; us
   );
 }
 
-/** A record belongs to the tenant when either its id or its slug matches (or it is unscoped). */
+/** School sign-in requires the canonical ID; matching slugs cannot override foreign ownership. */
 export function inTenant(rec: { tenantId?: string | undefined; schoolSlug?: string | undefined }, tenant: LoginTenant | null): boolean {
   if (!tenant) return true;
-  if (!rec.tenantId && !rec.schoolSlug) return true;
-  return rec.tenantId === tenant.id || rec.schoolSlug === tenant.slug;
+  return rec.tenantId === tenant.id && (!rec.schoolSlug || rec.schoolSlug === tenant.slug);
 }
 
 /**

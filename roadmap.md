@@ -5,6 +5,7 @@
 - [ ] Enforce record ownership on tenant loading, writes, and every report source
 - [ ] Test two registered schools and Chairperson sessions across all four departments
 - [ ] Run full tests, inspect automatic checks, and verify signed-in reports and reload
+- [ ] Audit shared libraries, announcements, exports, file access and offline replay against the same school-isolation rule
 
 ## Current request: local report initialization and filters
 - [ ] Complete deterministic demo report samples without changing real-school records

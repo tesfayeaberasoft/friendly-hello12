@@ -11,7 +11,7 @@ const st = (id: string, classId: string, level: string, joinDate: string, status
   ({ id, code: id.toUpperCase(), fullName: `ተማሪ ${id}`, classId, level_id: level, joinDate, status, tenantId, enrollments: [] });
 const db = {
   tenantId: "school-a", tenantSlug: "a", settings: { schoolName: "ሀ ሰንበት ትምህርት ቤት" },
-  classes: [{ id: "c1", name: "ቀዳማይ", sublevels: [{ id: "l1", name: "ደረጃ 1" }, { id: "l2", name: "ደረጃ 2" }] }, { id: "c2", name: "ካልዓይ", sublevels: [] }],
+  classes: [{ id: "c1", tenantId: "school-a", name: "ቀዳማይ", sublevels: [{ id: "l1", name: "ደረጃ 1" }, { id: "l2", name: "ደረጃ 2" }] }, { id: "c2", tenantId: "school-a", name: "ካልዓይ", sublevels: [] }],
   students: [st("s1", "c1", "l1", "2026-01-10"), st("s2", "c1", "l2", "2026-02-15"), st("s3", "c2", "", "2026-05-01"), st("s4", "c1", "l1", "2026-11-20", "inactive"), st("x1", "c1", "l1", "2026-01-12", "active", "school-b")],
   attendanceSessions: [], assessments: [], academicYears: [], transactions: [], assets: [], assetIssues: [], assetMaintenance: [], phase3Records: [],
 } as unknown as ReportData;
