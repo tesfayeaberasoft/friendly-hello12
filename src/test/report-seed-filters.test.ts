@@ -11,8 +11,10 @@ import {
 } from "@/lib/rules/reports";
 import { DEFAULT_TENANT_ID, DEFAULT_TENANT_SLUG } from "@/lib/rules/tenant-data";
 import { BAJA_SCHOOL, migrateTenantState, useTenant } from "@/stores/tenant";
-import { useDb } from "@/stores/db";
+import { seedData, useDb } from "@/stores/db";
 import { useAuth } from "@/stores/auth";
+import { usePlatform } from "@/stores/platform";
+import { tenantDbKey } from "@/lib/rules/tenant-data";
 import { t } from "@/i18n";
 
 const scope = { tenantId: DEFAULT_TENANT_ID, slug: DEFAULT_TENANT_SLUG };
@@ -44,6 +46,7 @@ function runReport(patch: Partial<ReportFilter> = {}) {
 beforeEach(() => {
   localStorage.clear();
   useAuth.getState().clear();
+  usePlatform.setState({ adminToken: null, managers: [] });
   useTenant.setState({ schools: migrateTenantState({}, 0).schools, activeSlug: null });
   useDb.getState().activateTenant(null);
   useDb.getState().activateTenant(BAJA_SCHOOL);
@@ -159,5 +162,34 @@ describe("Fresh Baja workspace report seeding & filter matching", () => {
     useDb.getState().activateTenant(other!);
     expect(useDb.getState().restoreReportDemo()).toBe(false);
     expect(useDb.getState().transactions.length).toBe(0);
+  });
+
+  it("backfills missing tenantId on legacy persisted Baja manager so reports and demo restore succeed without noAccess", () => {
+    // Simulate an older v8 saved Baja workspace where seeded users lacked tenantId and transactions were empty
+    const legacy = seedData();
+    legacy.transactions = [];
+    expect(legacy.users.find((u) => u.id === "u-manager")?.tenantId).toBeUndefined();
+
+    useDb.getState().activateTenant(null);
+    localStorage.setItem(tenantDbKey(DEFAULT_TENANT_SLUG), JSON.stringify({ state: legacy, version: 8 }));
+    useDb.getState().activateTenant(BAJA_SCHOOL);
+
+    const upgradedManager = useDb.getState().users.find((u) => u.id === "u-manager");
+    expect(upgradedManager?.tenantId).toBe(DEFAULT_TENANT_ID);
+
+    useAuth.getState().setSession("u-manager", "tok", DEFAULT_TENANT_SLUG);
+    expect(runReport({ department: "membership", kind: "students" })!.rows.length).toBeGreaterThan(0);
+    expect(runReport({ department: "finance", kind: "transactions" })!.rows.length).toBe(0);
+    expect(useDb.getState().restoreReportDemo()).toBe(true);
+    expect(runReport({ department: "finance", kind: "transactions" })!.rows.length).toBeGreaterThan(0);
+
+    // A platform-assigned manager for Baja can also restore, while another school's manager is rejected
+    const bajaMgr = usePlatform.getState().assignManager(BAJA_SCHOOL.id, { fullName: "ባጃ ኃላፊ", username: "baja.mgr", phone: "+251911000111" });
+    useAuth.getState().setSession(bajaMgr.id, "tok", DEFAULT_TENANT_SLUG);
+    expect(useDb.getState().restoreReportDemo()).toBe(true);
+
+    const wolisoMgr = usePlatform.getState().assignManager("school-woliso", { fullName: "ወልዕሶ ኃላፊ", username: "woliso.mgr", phone: "+251911000222" });
+    useAuth.getState().setSession(wolisoMgr.id, "tok", DEFAULT_TENANT_SLUG);
+    expect(useDb.getState().restoreReportDemo()).toBe(false);
   });
 });

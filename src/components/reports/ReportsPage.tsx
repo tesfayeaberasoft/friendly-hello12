@@ -36,7 +36,7 @@ function Reports({department}:{department?:ReportDepartment}) {
   const selector=(label:string,value:string,options:[string,string][],change:(value:string)=>void)=><Field label={label}><select aria-label={label} className={selectClass} value={value} onChange={e=>change(e.target.value)}>{options.map(([id,text])=><option key={id} value={id}>{text}</option>)}</select></Field>;
   const ready=!!report?.rows.length;
   const clear=()=>setF(defaultReportFilter(useDb.getState(),filter.department,filter.kind,new Date().toISOString(),f.calendar));
-  const canRestore=isDemoTenant(tenant?.slug)&&(user?.role==='manager'||user?.role==='school_manager');
+  const canRestore=isDemoTenant(tenant?.slug)&&!!user?.active&&user.tenantId===tenant?.school?.id&&(user.role==='manager'||user.role==='school_manager');
   const restore=()=>{ if(db.restoreReportDemo()){clear();toast.success(r.restored);}else toast.error(r.noAccess); };
   const excel=()=>{if(!report||!ready)return;try{void deliverReport(reportBlob(report),`${tenant?.slug??''}-${filter.kind}-${report.from}-${report.to}.xlsx`).then(()=>toast.success(r.exported)).catch(()=>toast.error(r.error));}catch{toast.error(r.error);}};
   return <div className="min-w-0 space-y-5 pb-24 md:pb-6"><PageHeader title={r.title} icon={BarChart3} actions={<><Button className="tap h-auto min-h-11 whitespace-normal" disabled={!ready} onClick={()=>{if(report&&ready){toast.info(r.printHint);setPrinting(report);}}}><Printer className="h-4 w-4 shrink-0"/>{r.pdf}</Button><Button className="tap h-auto min-h-11 whitespace-normal" variant="outline" disabled={!ready} onClick={excel}><FileSpreadsheet className="h-4 w-4 shrink-0"/>{r.excel}</Button></>}/>

@@ -37,6 +37,7 @@ import type { StudentStatus, TeacherSessionStatus } from "@/types/models";
 import { useAuth } from "./auth";
 import { useTenant } from "./tenant";
 import { usePlatform } from "./platform";
+import { managerToUser } from "@/lib/rules/schools";
 import {
   DEFAULT_TENANT_ID,
   DEFAULT_TENANT_SLUG,
@@ -485,6 +486,9 @@ export function migrateDbData(persisted: unknown, version: number, tenantSlug: s
     const source = attendanceSource({ ...session, ...(role ? { recordedByRole: role } : {}) });
     return { ...session, source, ...(role ? { recordedByRole: role } : {}), records: session.records.map(r => ({ ...r, source })) };
   }) ?? [];
+  if (version < 9 && data.users) {
+    data.users = data.users.map((u) => (u.tenantId ? u : { ...u, tenantId }));
+  }
   return data as DbData;
 }
 
@@ -518,6 +522,9 @@ export const useDb = create<DbState>()(
           const tid = school?.id ?? null;
           const nextKey = tenantDbKey(slug);
           if (get().tenantSlug === slug && get().tenantId === tid && activeDbKey === nextKey) {
+            if (tid && get().users.some((u) => !u.tenantId)) {
+              set((s) => ({ users: s.users.map((u) => (u.tenantId ? u : { ...u, tenantId: tid })) }));
+            }
             if (manager && !get().users.some((u) => u.id === manager.id)) {
               set((s) => ({ users: [...s.users, { ...manager, ...(tid ? { tenantId: tid } : {}) }] }));
             }
@@ -538,6 +545,7 @@ export const useDb = create<DbState>()(
             // Synchronous for localStorage: replaces every record list with this school's saved copy.
             void useDb.persist.rehydrate();
             const prevSettings = get().settings;
+            const unscopedUsers = tid !== null && get().users.some((u) => !u.tenantId);
             const needsBajaNameUpgrade =
               school &&
               isDemoTenant(school.slug) &&
@@ -545,6 +553,7 @@ export const useDb = create<DbState>()(
             set({
               tenantSlug: slug,
               tenantId: tid,
+              ...(unscopedUsers ? { users: get().users.map((u) => (u.tenantId ? u : { ...u, tenantId: tid })) } : {}),
               ...(needsBajaNameUpgrade ? { settings: { ...prevSettings, schoolName: school.schoolName } } : {}),
             });
           } else {
@@ -560,9 +569,11 @@ export const useDb = create<DbState>()(
         },
         restoreReportDemo: () => {
           const state = get();
-          const actor = state.users.find(u => u.id === useAuth.getState().userId);
+          const uid = useAuth.getState().userId;
+          const mgr = uid ? usePlatform.getState().managers.find((m) => m.id === uid) : undefined;
+          const actor = state.users.find((u) => u.id === uid) ?? (mgr ? managerToUser(mgr) : undefined);
           const school = state.tenantSlug ? useTenant.getState().getSchool(state.tenantSlug) : undefined;
-          if (!school || school.id !== state.tenantId || !isDemoTenant(school.slug) || !actor?.active || actor.tenantId !== school.id || (actor.role !== 'manager' && actor.role !== 'school_manager')) return false;
+          if (!school || school.id !== state.tenantId || !isDemoTenant(school.slug) || !actor?.active || actor.tenantId !== school.id || (actor.schoolSlug && actor.schoolSlug !== school.slug) || (actor.role !== 'manager' && actor.role !== 'school_manager')) return false;
           const patch = restoreReportSamples(state, tenantSeedData(school), school.slug);
           set(patch);
           return true;
@@ -1278,7 +1289,7 @@ export const useDb = create<DbState>()(
     },
     {
       name: "ssms-db-v1",
-      version: 8,
+      version: 9,
       // v5 adds organizational records and links without reseeding accounts or historical values.
       migrate: (persisted, version) => migrateDbData(persisted, version, activeDbSlug),
       // Each school persists under its own key (see tenantDbKey) — the key follows activateTenant.
