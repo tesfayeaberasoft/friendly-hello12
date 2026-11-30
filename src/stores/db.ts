@@ -3,7 +3,8 @@ import { seedPhase3 } from "@/lib/rules/phase3-seed";
 import { phase3Error, nextDocumentVersion, moduleForKind as moduleForRecord, messagePublished, audienceIncludes } from "@/lib/rules/phase3";
 import { classOrganization, organizationError, upgradeOrganization } from "@/lib/rules/organization";
 import { can } from "@/lib/permissions";
-import { credentialError, generateTempPassword } from "@/lib/rules/accounts";
+import { STAFF_ROLES, credentialError, generateTempPassword } from "@/lib/rules/accounts";
+import { isSchoolManager } from "@/lib/rules/roles";
 import { upgradeSchoolDomain } from "@/lib/rules/domain-migration";
 import { canSaveClass } from "@/lib/rules/school-domain";
 import { canManageClasses } from "@/lib/rules/classes";
@@ -628,6 +629,10 @@ export const useDb = create<DbState>()(
         },
 
         addUser: (u) => {
+          const actor = schoolActor(get());
+          if (actor && isSchoolManager(actor.role) && !STAFF_ROLES.includes(u.role)) {
+            return fail(t.toast.noPermission);
+          }
           if (get().users.some((x) => x.username.trim().toLowerCase() === u.username.trim().toLowerCase())) {
             return fail(t.errors.usernameTaken);
           }
@@ -982,6 +987,7 @@ export const useDb = create<DbState>()(
           if (!actor || !canManageClasses(actor.role)) return fail(t.toast.noPermission);
           const previous = get().classes.find((row) => row.id === c.id);
           if (!canAssignTeachers(actor.role) && JSON.stringify([...c.teacherIds].sort()) !== JSON.stringify([...(previous?.teacherIds ?? [])].sort())) return fail(t.toast.noPermission);
+          if (!canAssignTeachers(actor.role) && c.schedule.trim() !== (previous?.schedule ?? "").trim()) return fail(t.toast.noPermission);
           if (!canSaveClass(get().classes, c)) return fail(t.students.invalid);
           const exists = get().classes.some(x => x.id === c.id);
           set((s) => ({ classes: exists ? s.classes.map(x => x.id === c.id ? { ...x, ...c } : x) : [...s.classes, c] }));
@@ -1311,17 +1317,19 @@ export const useDb = create<DbState>()(
           audit("መምሪያዎች", "አባል ማስወገድ", "መምሪያ", m?.departmentId ?? "", m?.name ?? "");
         },
         addProject: (p) => {
-          set((s) => ({ devProjects: [{ ...p, id: uuid(), spent: 0, progress: 0 }, ...s.devProjects] }));
+          const tid = get().tenantId;
+          set((s) => ({ devProjects: [{ ...p, ...(tid ? { tenant_id: tid } : {}), id: uuid(), spent: 0, progress: 0 }, ...s.devProjects] }));
           audit("ልማት", "መፍጠር", "ፕሮጀክት", "-", p.title);
         },
         updateProjectProgress: (projectId, progress, note) => {
           const actor = currentActor(get().users);
           const clamped = Math.max(0, Math.min(100, Math.round(progress)));
+          const tid = get().tenantId;
           set((s) => ({
             devProjects: s.devProjects.map((p) =>
               p.id === projectId ? { ...p, progress: clamped, status: clamped === 100 ? "completed" : p.status === "planned" ? "active" : p.status } : p,
             ),
-            progressReports: [{ id: uuid(), projectId, date: todayIso(), progress: clamped, note, author: actor.name }, ...s.progressReports],
+            progressReports: [{ id: uuid(), ...(tid ? { tenant_id: tid } : {}), projectId, date: todayIso(), progress: clamped, note, author: actor.name }, ...s.progressReports],
           }));
           audit("ልማት", "ሂደት ማሻሻል", "ፕሮጀክት", projectId, `ሂደት ${clamped}% ደረሰ`);
         },
