@@ -85,7 +85,7 @@ export function buildReport(db: ReportData, user: User | undefined, scope: { ten
   const student=(id:string)=>students.find(s=>s.id===id);
   const className=(id:string)=>db.classes.find(c=>c.id===id)?.name??r.all;
   const levelName=(classId:string,id?:string)=>db.classes.find(c=>c.id===classId)?.sublevels?.find(l=>l.id===id)?.name??r.all;
-  const statusLabel=(status:string)=>({...t.phase2.membership.statuses,present:t.attendance.present,absent:t.attendance.absent,late:t.attendance.late,...t.finance.statuses,...t.assets.conditions,...t.assets.issueStatuses,planned:t.community.planned,active:t.community.active,completed:t.community.completed,on_hold:t.community.on_hold,...t.phase3.statuses} as Record<string,string>)[status]??status;
+  const statusLabel=(status:string)=>({...t.phase2.membership.statuses,present:t.attendance.present,absent:t.attendance.absent,late:t.attendance.late,...t.finance.statuses,...t.assets.conditions,...t.assets.issueStatuses,on_hold:t.community.on_hold,...t.phase3.statuses} as Record<string,string>)[status]??status;
   let headers:string[]=[]; let rows:(string|number)[][]=[]; let summary:{label:string;value:number}[]=[];
   if(f.kind==='students') {
     headers=[r.code,r.name,r.class,r.level,r.date,r.status];
