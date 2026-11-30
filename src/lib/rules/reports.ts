@@ -77,6 +77,7 @@ export function buildReport(db: ReportData, user: User | undefined, scope: { ten
   const inDate=(date:string)=>{ const normalized=normalizeReportDate(date); return normalized !== null && normalized>=w.from && normalized<=w.to; };
   const inClass=(classId:string,level?:string)=> (!f.classId||classId===f.classId) && (!f.levelId||level===f.levelId);
   const inStatus=(status:string)=>!f.status||status===f.status;
+  // Untagged rows belong to this dataset (db.tenantId is checked above); tagged rows must match.
   const own=(tenant?:string)=>!tenant || tenant===scope.tenantId;
   const students=db.students.filter(s=>own(s.tenantId));
   const student=(id:string)=>students.find(s=>s.id===id);

@@ -13,10 +13,12 @@ describe("role-isolated navigation", () => {
     expect(keys("school_manager")).toEqual(expect.arrayContaining(["dashboard", "students", "classes", "attendance", "finance", "assets", "reports", "mezmur", "events", "tasks", "announcements", "departments", "admin"]));
     for (const k of hidden) expect(keys("school_manager")).not.toContain(k);
   });
-  it("teacher has no education or divisions menu", () => {
-    expect(keys("teacher")).not.toContain("education");
+  it("teacher has class details and score entry without a standalone timetable", () => {
+    expect(keys("teacher")).toEqual(expect.arrayContaining(["dashboard", "t-scores", "classes", "attendance"]));
+    expect(navFor("teacher").some((item) => item.key === "t-schedule" || item.tab === "timetable")).toBe(false);
+    expect(keys("teacher")).not.toContain("students");
     expect(keys("teacher")).not.toContain("divisions");
-    expect(keys("teacher")).toEqual(expect.arrayContaining(["dashboard", "students", "classes", "attendance"]));
+    expect(can("teacher", "students.view")).toBe(false);
   });
   it("membership head keeps its workspace plus the four shared pages", () => {
     expect(keys("membership_head")).toEqual(["m-home", "m-register", "m-attendance", "m-followup", "m-roles", "events", "tasks", "mezmur", "announcements"]);

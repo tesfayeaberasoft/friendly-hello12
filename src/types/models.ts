@@ -35,6 +35,8 @@ export interface User {
   schoolSlug?: string;
   /** On-device prototype credential; seeded sample accounts fall back to the demo password. */
   password?: string;
+  /** Account created for a newly registered teacher; the chairperson still has to set username and password. */
+  credentialsPending?: boolean;
   createdAt: string;
 }
 
@@ -118,6 +120,8 @@ export interface AttendanceSession {
   academicYearId: string;
   date: string;
   sessionName: string;
+  /** Tenant-owned lesson slot used to record this session. */
+  scheduleId?: string;
   recordedBy: string;
   source?: AttendanceSource;
   recordedByRole?: Role;
@@ -403,6 +407,7 @@ export interface AuditLog {
 export interface SystemSettings {
   schoolName: string;
   expenseThreshold: number;
+  /** Deprecated fixed labels kept only for upgrading older saved data; new attendance uses lessonSchedules. */
   sessionNames: string[];
   defaultCalendar: "et" | "gc";
   defaultLanguage: "am" | "om" | "en";
@@ -412,7 +417,7 @@ export interface SystemSettings {
   acknowledgedExpenseIds: string[];
 }
 
-export type SyncKind = "attendance" | "attendance_correct" | "organization_save" | "task_update" | "asset_issue" | "asset_return" | "finance_payment" | "phase3_save" | "phase3_read" | "class_save";
+export type SyncKind = "attendance" | "attendance_correct" | "organization_save" | "task_update" | "asset_issue" | "asset_return" | "finance_payment" | "phase3_save" | "phase3_read" | "class_save" | "assessment_save" | "schedule_save" | "schedule_remove";
 export type SyncStatus = "pending" | "syncing" | "error" | "conflict" | "synced";
 export interface SyncItem {
   clientUuid: string;
@@ -496,7 +501,10 @@ export interface Assessment {
   coursework: number;
   /** Final exam, out of 60. */
   exam: number;
+  /** Optional teacher-defined assessment items with custom point values; when present they replace the 40/60 split. */
+  items?: AssessmentItem[];
 }
+export interface AssessmentItem { id: string; label: string; score: number; max: number }
 export interface RoleHolder {
   id: string;
   tenant_id: string;
