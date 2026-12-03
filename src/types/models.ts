@@ -68,7 +68,7 @@ export interface SchoolClass {
 }
 
 export type Gender = "M" | "F";
-export type StudentStatus = "active" | "inactive" | "transferred" | "graduated";
+export type StudentStatus = "active" | "inactive" | "archived" | "transferred" | "graduated" | "withdrawn";
 export type EnrollmentStatus = "enrolled" | "promoted" | "repeated" | "graduated";
 
 export interface Enrollment {
@@ -83,6 +83,7 @@ export interface Student {
   division_id?: string;
   level_id?: string;
   id: string;
+  personId?: string;
   code: string;
   /** Login username (የመግቢያ ስም), unique within the school. */
   username?: string;
@@ -91,6 +92,9 @@ export interface Student {
   tenantId?: string;
   schoolSlug?: string;
   fullName: string;
+  firstName?: string;
+  middleName?: string;
+  lastName?: string;
   christianName: string;
   gender: Gender;
   birthDate: string;
@@ -99,6 +103,8 @@ export interface Student {
   guardianName: string;
   guardianPhone: string;
   guardianRelation: string;
+  emergencyContactName?: string;
+  emergencyContactPhone?: string;
   photoConsent: boolean;
   photoUrl?: string;
   classId: string;
@@ -366,9 +372,11 @@ export interface Task {
   createdAt: string;
 }
 
-export type AnnouncementTargetType = "all" | "role" | "class" | "department";
+export type AnnouncementTargetType = "all" | "role" | "class" | "department" | "user";
 export interface Announcement {
   id: string;
+  tenant_id?: string;
+  schoolSlug?: string;
   title: string;
   body: string;
   priority: "normal" | "urgent";
@@ -377,6 +385,8 @@ export interface Announcement {
   authorId: string;
   authorName: string;
   departmentId?: string;
+  /** Arts event that generated this announcement, used to avoid notifying a participant twice. */
+  eventId?: string;
   createdAt: string;
   readBy: string[];
 }
@@ -420,7 +430,7 @@ export interface SystemSettings {
   acknowledgedExpenseIds: string[];
 }
 
-export type SyncKind = "attendance" | "attendance_correct" | "organization_save" | "task_update" | "asset_issue" | "asset_return" | "finance_payment" | "phase3_save" | "phase3_read" | "class_save" | "assessment_save" | "schedule_save" | "schedule_remove";
+export type SyncKind = "attendance" | "attendance_correct" | "organization_save" | "task_update" | "asset_issue" | "asset_return" | "finance_payment" | "phase3_save" | "phase3_read" | "announcement_save" | "class_save" | "assessment_save" | "score_publish" | "schedule_save" | "schedule_remove" | "member_archive" | "member_reactivate" | "membership_document_upload" | "membership_document_archive" | "leadership_assign" | "leadership_transfer" | "leadership_end" | "leadership_policy_save" | "leadership_position_save" | "leadership_account_status" | "leadership_profile_update" | "leadership_password_reset";
 export type SyncStatus = "pending" | "syncing" | "error" | "conflict" | "synced";
 export interface SyncItem {
   clientUuid: string;
@@ -516,5 +526,12 @@ export interface RoleHolder {
   roleTitle: string;
   meetingsHeld: number;
   meetingsAttended: number;
+  /** Assignment start date; the student's own account and academic records never change. */
   since: string;
+  expectedEndDate?: string;
+  /** Set when the term ends, a transfer happens or the holder is removed; history is kept. */
+  endDate?: string;
+  /** Missing on legacy rows, which count as active. */
+  status?: LeadershipStatus;
 }
+export type LeadershipStatus = "active" | "completed" | "transferred" | "removed";

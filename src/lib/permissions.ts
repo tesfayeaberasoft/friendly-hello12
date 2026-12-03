@@ -44,6 +44,8 @@ export type Permission =
   | "export_reports"
   | "membership.view"
   | "membership.manage"
+  | "leadership.view"
+  | "leadership.manage"
   | "education.view"
   | "education.manage"
   | "admin.users"
@@ -84,6 +86,8 @@ const LEGACY_PERMISSIONS: Record<import("./rules/roles").LegacyRole, Permission[
     "reports.view",
     "membership.view",
     "membership.manage",
+    "leadership.view",
+    "leadership.manage",
     "education.view",
     "education.manage",
     // System administration (merged from the former System Administrator role)
