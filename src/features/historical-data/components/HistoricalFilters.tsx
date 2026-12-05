@@ -4,6 +4,7 @@ import { FilterBar } from "@/components/common/FilterBar";
 import { ReadableSelect } from "@/components/common/ReadableSelect";
 import { Field } from "@/components/common/Field";
 import { Input } from "@/components/ui/input";
+import { DateField } from "@/components/common/DateField";
 import { Button } from "@/components/ui/button";
 import type { CalendarType, HistoricalFilterState } from "../types/historicalData";
 import { yearLabel } from "../rules/historicalRules";
@@ -28,8 +29,8 @@ export function HistoricalFilters({ value, onChange, calendar, years, fields, op
     {fields.includes("academicYear") && <ReadableSelect label={h.filters.academicYear} value={value.academicYear ? String(value.academicYear) : ""} options={[{ id: "", name: h.filters.all }, ...years.map((y) => ({ id: String(y), name: yearLabel(y, calendar) }))]} onChange={(v) => set({ academicYear: v ? Number(v) : undefined })} />}
     {sel("department")}{sel("division")}{sel("level")}{sel("className")}{sel("status")}
     {fields.includes("dates") && <>
-      <Field label={h.filters.from}><Input aria-label={h.filters.from} className="tap" type="date" value={value.from ?? ""} onChange={(e) => set({ from: e.target.value || undefined })} /></Field>
-      <Field label={h.filters.to}><Input aria-label={h.filters.to} className="tap" type="date" value={value.to ?? ""} onChange={(e) => set({ to: e.target.value || undefined })} /></Field>
+      <Field label={h.filters.from}>{calendar === "ethiopian" ? <DateField optional value={value.from ?? ""} onChange={(from) => set({ from: from || undefined })} /> : <Input aria-label={h.filters.from} className="tap" type="date" value={value.from ?? ""} onChange={(e) => set({ from: e.target.value || undefined })} />}</Field>
+      <Field label={h.filters.to}>{calendar === "ethiopian" ? <DateField optional value={value.to ?? ""} onChange={(to) => set({ to: to || undefined })} /> : <Input aria-label={h.filters.to} className="tap" type="date" value={value.to ?? ""} onChange={(e) => set({ to: e.target.value || undefined })} />}</Field>
     </>}
     <div className="flex items-end"><Button type="button" variant="outline" className="tap h-auto min-h-11 w-full whitespace-normal" onClick={() => onChange({ calendar })}><FilterX className="h-4 w-4 shrink-0" />{h.filters.clear}</Button></div>
   </div></FilterBar>;

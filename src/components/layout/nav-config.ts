@@ -225,7 +225,7 @@ export function leadershipNavFor(assignment: RoleHolder | undefined, departments
   const key = departmentKey(department);
   if (!key) return [];
   const role = DEPARTMENT_ROLES[key];
-  const own = navFor(role).filter(item => !(SHARED_NAV_KEYS as readonly string[]).includes(item.key) && item.key !== 'reports');
+  const own = navFor(role).filter(item => !(SHARED_NAV_KEYS as readonly string[]).includes(item.key) && item.key !== 'reports' && item.key !== 'history');
   const tabs = key === 'finance' ? ['overview','ledger','transfers','contributions','reconciliation','review'] as const
     : key === 'assets' ? ['inventory','categories','issues','maintenance','allocations','history'] as const : null;
   const operational: NavItem[] = tabs ? tabs.map(tab => ({

@@ -1,8 +1,5 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { HistoricalDashboard } from "@/features/historical-data/components/HistoricalDashboard";
-import { historyHead } from "@/features/historical-data/routeMeta";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
 export const Route = createFileRoute("/$schoolSlug/_authed/history")({
-  head: () => historyHead(),
-  component: HistoricalDashboard,
+  component: Outlet,
 });

@@ -21,7 +21,11 @@ const CHAIRPERSON_HIDDEN_DEPARTMENTS = new Set(['mezmur', 'arts', 'communication
 export function workspaceAllows(role: User['role'] | undefined, path: string): boolean {
   const segments = path.split('/').filter(Boolean);
   const segment = segments.at(-1) ?? '';
-  if (segments.includes('history')) return canViewHistory(role);
+  const historyIndex = segments.indexOf('history');
+  if (historyIndex !== -1) {
+    const category = segments[historyIndex + 1];
+    return category === undefined ? canViewHistory(role) : historicalAccess(role).categories.some(item => item === category);
+  }
   if (role === 'teacher' && segments.includes('students')) return false;
   if (SHARED_SEGMENTS.has(segment)) return true;
   if ((role === 'school_manager' || role === 'manager') && CHAIRPERSON_HIDDEN_DEPARTMENTS.has(segment)) return false;

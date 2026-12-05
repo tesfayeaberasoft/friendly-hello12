@@ -1,10 +1,11 @@
 # SSMS Roadmap
 
 ## Current request: complete Historical Data Part 1
-- [ ] Fix HistoryDetail close translation and verify shared filters/calendar behavior
-- [ ] Build the dashboard and student, education, leadership and department history pages with scoped detail views
-- [ ] Wire tenant/legacy routes, role-aware navigation and direct-route guards without changing existing role rules
-- [ ] Add rule/navigation/component regressions, run full Vitest and inspect automatic typecheck/build results
+- [x] Fix HistoryDetail close translation and verify shared filters/calendar behavior
+- [x] Build the dashboard and student, education, leadership and department history pages with scoped detail views
+- [x] Wire tenant/legacy routes, role-aware navigation and direct-route guards without changing existing role rules
+- [x] Add rule/navigation/component regressions and run full Vitest (421/421); automatic compilation is build OK
+- [ ] Confirm independent TypeScript/production build results (platform automatic checks only; manual commands prohibited)
 - [ ] Verify signed-in views and zero horizontal overflow at 390/768/1440px, then commit
 
 ## Current request: editable external teacher username

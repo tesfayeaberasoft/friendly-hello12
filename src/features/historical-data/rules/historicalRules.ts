@@ -39,7 +39,7 @@ export function scopeDataset(data: HistoricalDataset, ctx: HistoricalContext): H
   const own = <T extends { tenantId: string; schoolSlug: string }>(rows: T[]) =>
     rows.filter((r) => r.tenantId === ctx.tenantId && r.schoolSlug === ctx.schoolSlug);
   const dept = <T extends { department: DepartmentKey }>(rows: T[]) =>
-    access.departments === null ? rows : rows.filter((r) => access.departments!.includes(r.department));
+    access.departments === null ? rows : rows.filter((r) => access.departments?.includes(r.department));
   const allow = (c: HistoryCategory) => access.categories.includes(c);
   const years = access.categories.length ? own(data.academicYears) : [];
   return {
@@ -49,7 +49,9 @@ export function scopeDataset(data: HistoricalDataset, ctx: HistoricalContext): H
     leadership: allow("leadership") ? dept(own(data.leadership)) : [],
     departments: allow("departments") ? dept(own(data.departments)) : [],
     trends: access.departments === null ? own(data.trends) : [],
-    counts: access.departments === null ? data.counts : { financialReports: 0, archivedDocuments: 0 },
+    counts: access.departments === null && data.countScope?.tenantId === ctx.tenantId && data.countScope.schoolSlug === ctx.schoolSlug
+      ? data.counts : { financialReports: 0, archivedDocuments: 0 },
+    ...(data.countScope?.tenantId === ctx.tenantId && data.countScope.schoolSlug === ctx.schoolSlug ? { countScope: data.countScope } : {}),
   };
 }
 
@@ -64,7 +66,7 @@ export function yearLabel(year: EthYear, calendar: CalendarType): string {
 
 export function formatHistoryDate(iso: string | null | undefined, calendar: CalendarType): string {
   if (!iso) return "—";
-  return calendar === "ethiopian" ? formatEthDate(iso, { short: true }) : formatGregDate(iso, { short: true });
+  return calendar === "ethiopian" ? formatEthDate(iso, { short: true }) : formatGregDate(iso);
 }
 
 const inRange = (iso: string, f: HistoricalFilterState) => (!f.from || iso >= f.from) && (!f.to || iso <= f.to);
@@ -127,6 +129,7 @@ export function filterDataset(data: HistoricalDataset, f: HistoricalFilterState)
     departments: filterDepartments(data.departments, f),
     trends: data.trends.filter((row) => yearVisible(row.academicYear)),
     counts: data.counts,
+    ...(data.countScope ? { countScope: data.countScope } : {}),
   };
 }
 

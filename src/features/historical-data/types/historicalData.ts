@@ -105,6 +105,8 @@ export interface HistoricalDataset {
   departments: DepartmentHistoryRecord[];
   trends: TrendPoint[];
   counts: HistoricalCounts;
+  /** Aggregates require their own ownership; unscoped totals must never be shown. */
+  countScope?: { tenantId: string; schoolSlug: string };
 }
 
 export interface HistoricalContext {

@@ -110,5 +110,6 @@ export function buildMockHistoricalData(tenantId: string, schoolSlug: string): H
     academicYears: SAMPLE_YEARS.map((y) => ({ ...base, id: id("year", y), year: y, status: y === ACTIVE_YEAR ? "active" as const : "closed" as const })),
     students, education, leadership, departments, trends,
     counts: { financialReports: SAMPLE_YEARS.length * 4, archivedDocuments: 46 },
+    countScope: { tenantId, schoolSlug },
   };
 }
