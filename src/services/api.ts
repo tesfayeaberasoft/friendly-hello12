@@ -1,3 +1,4 @@
+import type { TeacherInput } from "@/lib/rules/teacher-registration";
 import type { SchoolClass } from "@/types/models";
 import type { ScorePublication } from '@/lib/rules/score-publication';
 import type { Phase3Mutation } from "@/types/phase3";
@@ -315,6 +316,10 @@ route("POST", "/classes", (_, body) => {
   const r = useDb.getState().saveClass(body as SchoolClass);
   return r.ok ? okR(null) : errR(r.error, 403);
 });
+route("POST", "/education/teachers", (_, body) => {
+  const r = useDb.getState().saveTeacher(body as TeacherInput);
+  return r.ok ? okR(r.value, 201) : errR(r.error, 403);
+});
 route("POST", "/education/assessments", (_, body) => {
   const r = useDb.getState().saveAssessment(body as Omit<Assessment, "id" | "tenant_id">);
   return r.ok ? okR(r.value, 201) : errR(r.error, 403);
@@ -368,7 +373,12 @@ route("POST", "/finance/payments", (_, body) => {
 });
 
 async function mockRequest<T>(method: Method, path: string, body?: unknown): Promise<ApiResult<T>> {
+  const { userId, tenantSlug, token } = useAuth.getState();
   await delay(180 + Math.random() * 220);
+  const current = useAuth.getState();
+  if (current.userId !== userId || current.tenantSlug !== tenantSlug || current.token !== token) {
+    return errR(t.toast.noPermission, 403);
+  }
   for (const r of routes) {
     if (r.method !== method) continue;
     const m = r.pattern.exec(path);
@@ -415,12 +425,17 @@ export const api = {
     documents: (id: string) => request<StudentDocument[]>("GET", schoolPath(`/students/${encodeURIComponent(id)}/documents`)),
     uploadDocument: async (document: StudentDocument, key: string) => {
       const tenantId = useDb.getState().tenantId;
+      const session = useAuth.getState();
       if (!tenantId || tenantId !== document.tenant_id) return errR(t.toast.noPermission, 403);
       let file: Blob;
       try {
         file = await readStudentDocumentForUpload(tenantId, document);
       } catch (error) {
         return errR(error instanceof Error ? error.message : t.membershipLeadership.documentErrors.fileMissing);
+      }
+      const current = useAuth.getState();
+      if (useDb.getState().tenantId !== tenantId || current.userId !== session.userId || current.token !== session.token || current.tenantSlug !== session.tenantSlug) {
+        return errR(t.toast.noPermission, 403);
       }
       const form = new FormData();
       form.append("metadata", JSON.stringify(document));
@@ -450,6 +465,7 @@ export const api = {
   },
   publications: { publish: (data: ScorePublication, key: string) => request('POST', '/education/publications', data, key) },
   classes: { save: (data: SchoolClass, key: string) => request("POST", "/classes", data, key) },
+  teachers: { save: (data: TeacherInput, key: string) => request("POST", "/education/teachers", data, key) },
   assessments: { save: (data: Omit<Assessment, "id" | "tenant_id">, key: string) => request("POST", "/education/assessments", data, key) },
   schedules: {
     save: (data: Omit<LessonSchedule, "id" | "tenant_id"> & { id?: string }, key: string) => request("POST", "/education/schedules", data, key),

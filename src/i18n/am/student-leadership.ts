@@ -1,9 +1,13 @@
 export const studentLeadership = {
   studentDashboard: "የተማሪ ዳሽቦርድ",
   departmentDashboard: "የክፍል ዳሽቦርድ",
+  operations: "የክፍሉ ሥራዎችና አስተዳደር",
   myLeadership: "የእኔ የአመራር ኃላፊነት",
   leadershipHint: "ኃላፊነቱ ተጨማሪ ነው፤ እርስዎ አሁንም የሰንበት ትምህርት ቤቱ ተማሪ ነዎት።",
   openDepartment: "የክፍሌን ዳሽቦርድ ክፈት",
+  teachingRole: "መምህርነት",
+  teachingDept: "ትምህርትና ሥልጠና",
+  openTeaching: "የመምህርነቴ ገጽ",
   backToStudent: "ወደ ተማሪ ዳሽቦርድ ተመለስ",
   position: "የኃላፊነት ቦታ",
   department: "ክፍል",

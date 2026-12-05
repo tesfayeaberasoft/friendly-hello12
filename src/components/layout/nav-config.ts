@@ -1,7 +1,9 @@
 import {
+  ArrowLeft,
   ArrowRightLeft,
   BarChart3,
   Building2,
+  History,
   Contact,
   NotebookPen,
   UsersRound,
@@ -22,8 +24,11 @@ import {
 import { t } from "@/i18n";
 import type { Accent } from "@/lib/accent";
 import { can, type Permission } from "@/lib/permissions";
-import type { Department, Role, RoleHolder } from "@/types/models";
-import { assignmentPermissions, departmentSections, type DepartmentSection } from "@/lib/rules/leadership-assignments";
+import type { Department, Role, RoleHolder, Teacher, User } from "@/types/models";
+import { hasTeachingResponsibility } from '@/lib/rules/teacher-registration';
+import { assignmentPermissions, departmentKey, isAssignmentActive } from "@/lib/rules/leadership-assignments";
+import { DEPARTMENT_ROLES } from "@/lib/rules/department-workspace";
+import { todayIso } from "@/lib/ethiopian-calendar";
 import { presentationKey, type LegacyRole } from "@/lib/rules/roles";
 
 export type NavPath =
@@ -47,6 +52,11 @@ export type NavPath =
   | "/tasks"
   | "/announcements"
   | "/reports"
+  | "/history"
+  | "/history/students"
+  | "/history/education"
+  | "/history/leadership"
+  | "/history/departments"
   | "/admin"
   | "/department";
 
@@ -63,6 +73,7 @@ export interface NavItem {
   tab?: string;
   /** Department a leadership item manages, carried as `?d=`. */
   dept?: string;
+  mode?: 'teacher';
 }
 
 export const NAV: NavItem[] = [
@@ -85,13 +96,21 @@ export const NAV: NavItem[] = [
   { key: "secretary", to: "/secretary", label:t.phase3.secretary, short:t.phase3.secretary, icon:NotebookPen, perm:"secretary.view", accent:"teal",group:"community" },
   { key: "announcements", to: "/announcements", label: t.nav.announcements, short: t.nav.announcementsShort, icon: Megaphone, perm: "announcements.view", accent: "orange", group: "community" },
   { key: "reports", to: "/reports", label: t.nav.reports, short: t.nav.reports, icon: BarChart3, perm: "reports.view", accent: "teal", group: "system" },
+  { key: "history", to: "/history", label: t.history.title, short: t.history.short, icon: History, perm: "history.view", accent: "gold", group: "system" },
   { key: "admin", to: "/admin", label: t.nav.settings, short: t.nav.settingsShort, icon: Settings, perm: "admin.users", accent: "navy", group: "system" },
 ];
 
+/** Student-dashboard menus that never appear inside the teaching workspace. */
+export const STUDENT_ONLY_IN_TEACHING: readonly string[] = ["events", "mezmur", "announcements"];
+export const EXTERNAL_TEACHER_HIDDEN_NAV: readonly string[] = ["events", "mezmur"];
+
+/** The exit link back to the student dashboard is never shown as the current page. */
+export const navLinkCanBeActive = (key?: string) => key !== 'ld-back';
+
 export const SHARED_NAV_KEYS = ["mezmur", "announcements", "events", "tasks"] as const;
 
-function sharedNavFor(role: Role): NavItem[] {
-  return NAV.filter((item) => (SHARED_NAV_KEYS as readonly string[]).includes(item.key) && can(role, item.perm));
+function sharedNavFor(role: Role, externalTeacher = false): NavItem[] {
+  return NAV.filter((item) => ((SHARED_NAV_KEYS as readonly string[]).includes(item.key) || item.key === 'history') && can(role, item.perm) && !(externalTeacher && role === 'teacher' && EXTERNAL_TEACHER_HIDDEN_NAV.includes(item.key)));
 }
 
 const dm = t.phase2.deptNav.membership;
@@ -128,6 +147,15 @@ export const TEACHER_NAV: NavItem[] = [
   { key: "attendance", to: "/attendance", label: t.nav.attendance, short: t.nav.attendanceShort, icon: ClipboardCheck, perm: "attendance.view", accent: "success", group: "academic" },
 ];
 
+/** Account-aware menus preserve student identity and restrict newly registered external teachers. */
+export function teachingNavFor(user: User | undefined, teachers: readonly Teacher[], tenantId: string | null, slug: string | null, base: NavItem[], inTeaching = false): NavItem[] {
+  const teacherItem: NavItem = { key: 't-workspace', to: '/education', label: t.phase2.education.teacherWorkspace, short: t.phase2.education.teachers, icon: NotebookPen, perm: 'education.view', accent: 'teal', group: 'academic' };
+  if (user?.teacherOnly && user.role === 'teacher') return base.filter((item) => !EXTERNAL_TEACHER_HIDDEN_NAV.includes(item.key));
+  if (user?.role !== 'student' || !hasTeachingResponsibility(user, teachers, tenantId, slug)) return base;
+  if (inTeaching) return [backToStudentNav(), ...navFor('teacher').filter((item) => !STUDENT_ONLY_IN_TEACHING.includes(item.key)).map((item): NavItem => ({ ...item, mode: 'teacher' }))];
+  return [...base, teacherItem];
+}
+
 export const DEVELOPMENT_NAV: NavItem[] = [
   { key: "dashboard", to: "/dashboard", label: t.nav.dashboard, short: t.nav.dashboard, icon: LayoutDashboard, perm: "dashboard.view", accent: "brand", group: "main" },
   { key: "development", to: "/development", label: t.nav.development, short: t.nav.development, icon: Sprout, perm: "development.view", accent: "success", group: "community" },
@@ -154,7 +182,7 @@ const deptSections: Array<[Role, NavPath, Permission, Array<[string,string]>]> =
 ];
 for (const [role,to,perm,sections] of deptSections) PHASE3_NAV[role]=sections.map(([tab,label],i)=>({key:`${role}-${i}`,to,perm,label:i===0?t.nav.dashboard:label,short:i===0?t.nav.dashboard:label,icon:i===0?LayoutDashboard:i===2?CalendarDays:NotebookPen,accent:'brand',group:i===0?'main':'community',...(tab?{tab}:{})}));
 PHASE3_NAV.mezmur=PHASE3_NAV.mezmur_head??[];
-export function navFor(role: Role | undefined): NavItem[] {
+export function navFor(role: Role | undefined, externalTeacher = false): NavItem[] {
   if (role && PHASE3_NAV[role]) {
     return [...(PHASE3_NAV[role] ?? []).filter((item) => can(role, item.perm)), ...sharedNavFor(role)];
   }
@@ -165,7 +193,7 @@ export function navFor(role: Role | undefined): NavItem[] {
     return [...EDUCATION_NAV.filter((item) => can(role, item.perm)), ...sharedNavFor(role)];
   }
   if (role === "teacher") {
-    return [...TEACHER_NAV.filter((item) => can(role, item.perm)), ...sharedNavFor(role)];
+    return [...TEACHER_NAV.filter((item) => can(role, item.perm)), ...sharedNavFor(role, externalTeacher)];
   }
   if (role === "development_head" || role === "development") {
     return [...DEVELOPMENT_NAV.filter((item) => can(role, item.perm)), ...sharedNavFor(role)];
@@ -174,10 +202,10 @@ export function navFor(role: Role | undefined): NavItem[] {
   return NAV.filter((n) => can(role, n.perm) && !hidden.includes(n.key));
 }
 
-export function primaryNavFor(role: Role | undefined): NavItem[] {
+export function primaryNavFor(role: Role | undefined, externalTeacher = false): NavItem[] {
   if (!role) return [];
   if(PHASE3_NAV[role]) return navFor(role).slice(0,4);
-  if (role === "membership_head" || role === "education_head" || role === "teacher") return navFor(role).slice(0, 4);
+  if (role === "membership_head" || role === "education_head" || role === "teacher") return navFor(role, externalTeacher).slice(0, 4);
   return PRIMARY[presentationKey(role)].map((k) => NAV.find((n) => n.key === k)).filter((n): n is NavItem => !!n && can(role, n.perm));
 }
 
@@ -189,17 +217,51 @@ export function homeNavPath(role: Role | undefined): NavPath {
   return "/dashboard";
 }
 
-const SECTION_ICONS: Record<DepartmentSection, LucideIcon> = {
-  overview: Building2, members: UsersRound, tasks: ListTodo, schedule: CalendarDays, reports: BarChart3, history: ArrowRightLeft,
-};
-
 /** "Department management" items for a student's selected active assignment; none without one. */
-export function leadershipNavFor(assignment: RoleHolder | undefined, departments: readonly Department[]): NavItem[] {
+export function leadershipNavFor(assignment: RoleHolder | undefined, departments: readonly Department[], today = todayIso()): NavItem[] {
   const dept = assignment?.departmentId;
-  if (!assignment || !dept) return [];
-  return departmentSections(assignmentPermissions(assignment, departments)).map((section) => ({
-    key: `ld-${section}`, to: "/department", label: t.studentLeadership.nav[section], short: t.studentLeadership.tabs[section],
-    icon: SECTION_ICONS[section], perm: "dashboard.view", accent: "navy", group: "department", dept,
-    ...(section === "overview" ? {} : { tab: section }),
+  if (!assignment || !dept || !isAssignmentActive(assignment, today)) return [];
+  const department = departments.find(d => d.id === dept && d.tenant_id === assignment.tenant_id && d.active !== false);
+  const key = departmentKey(department);
+  if (!key) return [];
+  const role = DEPARTMENT_ROLES[key];
+  const own = navFor(role).filter(item => !(SHARED_NAV_KEYS as readonly string[]).includes(item.key) && item.key !== 'reports');
+  const tabs = key === 'finance' ? ['overview','ledger','transfers','contributions','reconciliation','review'] as const
+    : key === 'assets' ? ['inventory','categories','issues','maintenance','allocations','history'] as const : null;
+  const operational: NavItem[] = tabs ? tabs.map(tab => ({
+    key: `${key}-${tab}`, to: key === 'finance' ? '/finance' : '/assets', tab,
+    label: key === 'finance' ? t.finance[tab as keyof Pick<typeof t.finance, 'overview'|'ledger'|'transfers'|'contributions'|'reconciliation'|'review'>] : t.assets[tab as keyof Pick<typeof t.assets, 'inventory'|'categories'|'issues'|'maintenance'|'allocations'|'history'>],
+    short: key === 'finance' ? t.nav.finance : t.nav.assets, icon: key === 'finance' ? Wallet : Package,
+    perm: key === 'finance' ? 'finance.view' : 'assets.view', accent: 'brand', group: 'department',
+  })) : own;
+  const mapped = operational.map((item, index): NavItem => ({
+    ...item, key: `ld-${item.key}`, to: '/department', group: 'department', dept,
+    label: index === 0 ? t.studentLeadership.nav.overview : item.label,
+    short: index === 0 ? t.studentLeadership.nav.overview : item.label,
+    ...(item.to === '/attendance' ? { tab: 'membership-attendance' } : {}),
+    ...(key === 'development' && item.key === 'development' ? { tab: 'projects' } : {}),
   }));
+  const announcementItem: NavItem[] = assignmentPermissions(assignment, departments).includes('communication.announcements.manage') ? [{
+    key: 'ld-announcements', to: '/announcements', dept, label: t.nav.announcements, short: t.nav.announcementsShort,
+    icon: Megaphone, perm: 'announcements.create_department', accent: 'orange', group: 'department',
+  }] : [];
+  return [...mapped, ...announcementItem, { key: 'ld-report', to: '/department', tab: 'department-report', dept,
+    label: t.nav.reports, short: t.nav.reports, icon: BarChart3, perm: 'reports.view', accent: 'teal', group: 'department' }];
+}
+
+function backToStudentNav(): NavItem {
+  return { key: 'ld-back', to: '/dashboard', label: t.studentLeadership.backToStudent,
+    short: t.nav.dashboard, icon: ArrowLeft, perm: 'dashboard.view', accent: 'brand', group: 'main' };
+}
+
+/** Student leaders see management links only after explicitly entering their department workspace. */
+export function workspaceNavFor(role: Role | undefined, inDepartment: boolean, assignment: RoleHolder | undefined, departments: readonly Department[], today = todayIso(), externalTeacher = false): NavItem[] {
+  if (role !== 'student' || !inDepartment) return navFor(role, externalTeacher);
+  return [...leadershipNavFor(assignment, departments, today), backToStudentNav()];
+}
+
+/** The phone shortcuts follow the same explicit student/department workspace switch. */
+export function workspacePrimaryNavFor(role: Role | undefined, inDepartment: boolean, assignment: RoleHolder | undefined, departments: readonly Department[], today = todayIso(), externalTeacher = false): NavItem[] {
+  if (role !== 'student' || !inDepartment) return primaryNavFor(role, externalTeacher);
+  return [...leadershipNavFor(assignment, departments, today).slice(0, 3), backToStudentNav()];
 }
