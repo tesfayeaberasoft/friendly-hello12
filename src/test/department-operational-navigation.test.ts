@@ -23,7 +23,7 @@ const holder = (key: DepartmentKey): RoleHolder & { departmentId: string } => ({
   roleTitle: 'ኃላፊ', meetingsHeld: 0, meetingsAttended: 0 });
 const cases: Array<[DepartmentKey, string[], Permission]> = [
   ['membership', ['', 'members', 'membership-attendance', 'followUp', 'lifecycle', 'department-report'], 'membership.manage'],
-  ['education', ['', 'teachers', 'timetable', 'attendance', 'scores', 'department-report'], 'education.manage'],
+  ['education', ['', 'teachers', 'timetable', 'attendance', 'scores', 'department-tasks', 'department-report'], 'education.manage'],
   ['finance', ['dashboard', 'finance-overview', 'department-tasks', 'department-report'], 'finance.record'],
   ['assets', ['dashboard', 'assets-overview', 'department-tasks', 'department-report'], 'assets.manage'],
   ['development', ['', 'projects', '', 'department-report'], 'development.manage'],
@@ -96,7 +96,7 @@ describe('assigned department operational capabilities', () => {
     expect(nav.filter(item => item.key !== 'ld-historical').map(item => item.tab ?? '')).toEqual(tabs);
     expect(nav.filter(item => !['ld-announcements', 'ld-historical'].includes(item.key)).every(item => item.to === '/department' && item.dept === dept.id)).toBe(true);
     expect(nav.find(item => item.key === 'ld-historical')).toMatchObject({ to: '/history', label: 'ታሪካዊ መረጃ', group: 'department' });
-    expect(nav.map(item => item.key)).not.toEqual(expect.arrayContaining(['ld-members','ld-tasks','ld-schedule','ld-reports','ld-history']));
+    expect(nav.map(item => item.key)).not.toEqual(expect.arrayContaining(['ld-members','ld-schedule','ld-reports','ld-history']));
     const actor = departmentWorkspaceActor(user, [assignment], [dept], tenant, today, dept.id);
     expect(actor?.role).toBe(DEPARTMENT_ROLES[key]);
     expect(can(actor?.role, permission)).toBe(true);

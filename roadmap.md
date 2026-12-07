@@ -1,10 +1,11 @@
 # SSMS Roadmap
 
 ## Current request: Education-head task menu and teacher delivery — 2026-12-07
-- [ ] Add the ተግባር destination to the Education & Training Head workspace without changing desktop-flat/mobile-grouped navigation
-- [ ] Create tenant-scoped tasks for active student-selected and external teachers and deliver status updates to their ተግባር page offline-first
-- [ ] Preserve historical data, role/menu rules, appointment lifecycle and the multiple-appointment setting with regressions
-- [ ] Run full Vitest and TypeScript/build checks, verify signed-in 390/768/1440px flows with zero overflow, and commit
+- [x] Add the ተግባር destination to the Education & Training Head workspace without changing desktop-flat/mobile-grouped navigation
+- [x] Create tenant-scoped tasks for active student-selected and external teachers and deliver status updates to their ተግባር page offline-first
+- [x] Preserve historical data, role/menu rules, appointment lifecycle and the multiple-appointment setting with regressions; full Vitest 517/517
+- [x] Verify signed-in creation/offline readback/teacher status updates at 390/768/1440px with zero horizontal overflow; automatic compilation build OK; commit
+- [ ] Independent TypeScript/production-build results: blocked by environment prohibition on manual checks; only automatic build OK available
 
 ## Previous request: demo history, student heads and teacher appointments — 2026-12-07
 - [ ] Populate isolated demo history for Membership, Communication, Secretary and Arts
