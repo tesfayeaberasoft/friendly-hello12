@@ -1,3 +1,4 @@
+import { ScrollableStrip } from "@/components/common/ScrollableStrip";
 import type { ReactNode } from "react";
 import { Link } from "@tanstack/react-router";
 import { History, ShieldOff } from "lucide-react";
@@ -71,7 +72,7 @@ export function HistoricalWorkspace({ active, filters, setFilters, children }: {
 function HistoricalTabs({ active, categories }: { active: HistoryTab; categories: HistoryCategory[] }) {
   const scope = useScopedPath();
   const tabs: HistoryTab[] = ["dashboard", "timeline", "report", ...categories];
-  return <nav aria-label={h.categories} className="-mx-3 flex min-w-0 gap-2 overflow-x-auto px-3 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:px-0">
+  return <ScrollableStrip label={h.categories}>
     {tabs.map((tab) => {
       const path = tab === "dashboard" ? "/history" : `/history/${tab}`;
       return <Link key={tab} to={scope(path) as NavPath} aria-current={active === tab ? "page" : undefined}
@@ -80,5 +81,5 @@ function HistoricalTabs({ active, categories }: { active: HistoryTab; categories
         {h.tabs[tab]}
       </Link>;
     })}
-  </nav>;
+  </ScrollableStrip>;
 }

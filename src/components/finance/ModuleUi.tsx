@@ -1,3 +1,4 @@
+import { ScrollableStrip } from "@/components/common/ScrollableStrip";
 import { isValidElement, useId, useState, type ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { rowOpen } from '@/components/common/clickable';
@@ -28,7 +29,7 @@ export function Editor({title,close,submit,busy,children}: {title:string;close:(
 
 /** Active/idle styles for module tab pills (horizontal scroll on phones). */
 export function TabPills<T extends string>({tabs,value,onChange,label,labels}: {tabs:readonly T[];value:T;onChange:(v:T)=>void;label:string;labels:Record<T,string>}) {
- return <nav className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 no-scrollbar sm:mx-0 sm:flex-wrap sm:px-0" aria-label={label}>{tabs.map(tab=><button key={tab} type="button" className={cn('tap press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors',tab===value?'border-primary bg-primary text-primary-foreground shadow-glow':'border-border bg-card text-navy hover:border-border-warm hover:bg-accent')} aria-current={tab===value?'page':undefined} onClick={()=>onChange(tab)}>{labels[tab]}</button>)}</nav>;
+ return <ScrollableStrip label={label}>{tabs.map(tab=><Button variant="outline" key={tab} type="button" className={cn('tap press min-h-11 shrink-0 whitespace-nowrap rounded-full border px-4 text-sm font-medium transition-colors',tab===value?'border-primary bg-primary text-primary-foreground shadow-glow':'border-border bg-card text-navy hover:border-border-warm hover:bg-accent')} aria-current={tab===value?'page':undefined} onClick={()=>onChange(tab)}>{labels[tab]}</Button>)}</ScrollableStrip>;
 }
 
 export type RecordRow = {

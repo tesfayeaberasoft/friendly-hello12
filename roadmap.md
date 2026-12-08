@@ -1,5 +1,12 @@
 # SSMS Roadmap
 
+## Current request: shared horizontal tab scrolling — 2026-12-08
+- [x] Add shared edge controls, smooth scrolling, native touch/trackpad and mouse drag to all existing horizontal navigation strips
+- [x] Preserve navigation, scoped workflows and dictionaries; six interaction regressions and full Vitest 523/523 passed
+- [x] Verify signed-in 390/768/1440px strips and zero page overflow; automatic compilation build OK; commit
+- [ ] Independent TypeScript/production-build commands remain prohibited by this environment; only automatic compilation results are available
+
+
 ## Current request: Education-head task menu and teacher delivery — 2026-12-07
 - [x] Add the ተግባር destination to the Education & Training Head workspace without changing desktop-flat/mobile-grouped navigation
 - [x] Create tenant-scoped tasks for active student-selected and external teachers and deliver status updates to their ተግባር page offline-first
