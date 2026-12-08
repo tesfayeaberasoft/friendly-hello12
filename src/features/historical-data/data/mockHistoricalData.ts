@@ -3,6 +3,7 @@
  * Generated per tenant and stamped with tenantId/schoolSlug/isSample so the service can
  * prove isolation; only designated demo schools receive it (see historicalDataService).
  */
+import { buildMockPart2 } from "./mockPart2";
 import { ethToIso } from "@/lib/ethiopian-calendar";
 import type { DepartmentKey, HistoricalDataset, StudentHistoryStatus } from "../types/historicalData";
 
@@ -36,6 +37,7 @@ const POSITIONS: Array<[string, DepartmentKey]> = [
   ["ሰብሳቢ", "secretary"], ["ምክትል ሰብሳቢ", "secretary"], ["የትምህርት ክፍል ኃላፊ", "education"],
   ["የአባላት ጉዳይ ኃላፊ", "membership"], ["የመዝሙር ክፍል ኃላፊ", "mezmur"], ["የፋይናንስ ኃላፊ", "finance"],
   ["የኪነ-ጥበብ ክፍል ኃላፊ", "arts"], ["የልማት ክፍል አባል", "development"],
+  ["የግንኙነት ክፍል ኃላፊ", "communication"], ["የጸሐፊ ክፍል ኃላፊ", "secretary"], ["የንብረት ክፍል ኃላፊ", "assets"],
 ];
 
 const day = (year: number, month: number, d: number) => ethToIso({ year, month, day: d });
@@ -107,6 +109,7 @@ export function buildMockHistoricalData(tenantId: string, schoolSlug: string): H
   }));
 
   return {
+    ...buildMockPart2(tenantId, schoolSlug),
     academicYears: SAMPLE_YEARS.map((y) => ({ ...base, id: id("year", y), year: y, status: y === ACTIVE_YEAR ? "active" as const : "closed" as const })),
     students, education, leadership, departments, trends,
     counts: { financialReports: SAMPLE_YEARS.length * 4, archivedDocuments: 46 },

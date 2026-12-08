@@ -1,13 +1,17 @@
+import type { AuditEntry, PeriodRecord } from "./part3";
 /**
  * Historical Data contracts. Shapes mirror the planned Laravel `/api/v1/history/*`
  * responses (snake-free camelCase DTOs, ISO Gregorian dates, Ethiopian year keys)
  * so the mock source can be swapped for the API without UI rewrites.
  */
 import type { Role } from "@/types/models";
+import type { FinancialYear, FinanceHistoryRecord, FinanceCorrection, AttendanceHistoryRecord, AssetHistoryRecord, ArchiveDocument } from "./part2";
 
 export type CalendarType = "ethiopian" | "gregorian";
-export type HistoryTab = "dashboard" | "students" | "education" | "leadership" | "departments";
-export type HistoryCategory = Exclude<HistoryTab, "dashboard">;
+export type HistoryTab = "dashboard" | "students" | "education" | "leadership" | "departments" | "finance" | "attendance" | "assets" | "documents" | "closing" | "audit" | "timeline" | "report";
+/** Cross-category views (timeline, report) are visible to every history role and read only already-scoped rows. */
+export type HistoryView = "timeline" | "report";
+export type HistoryCategory = Exclude<HistoryTab, "dashboard" | HistoryView>;
 export type DepartmentKey =
   | "membership" | "education" | "communication" | "secretary" | "finance"
   | "assets" | "mezmur" | "arts" | "development" | "custom";
@@ -24,7 +28,7 @@ interface Scoped {
 /** Ethiopian academic year key, e.g. 2016 = 2016 ዓ.ም (Sep 2023 – Sep 2024). */
 export type EthYear = number;
 
-export interface AcademicYearRecord extends Scoped { year: EthYear; status: "closed" | "active" }
+export interface AcademicYearRecord extends Scoped { year: EthYear; status: "closed" | "active"; startDate?: string; endDate?: string }
 
 export interface StudentEnrollment { academicYear: EthYear; division: string; level: string; className: string; promoted: boolean }
 export interface StatusChange { date: string; from: StudentHistoryStatus; to: StudentHistoryStatus; note: string }
@@ -98,6 +102,14 @@ export interface TrendPoint extends Scoped {
 export interface HistoricalCounts { financialReports: number; archivedDocuments: number }
 
 export interface HistoricalDataset {
+  financialYears?: FinancialYear[];
+  finance?: FinanceHistoryRecord[];
+  corrections?: FinanceCorrection[];
+  attendance?: AttendanceHistoryRecord[];
+  assets?: AssetHistoryRecord[];
+  documents?: ArchiveDocument[];
+  periods?: PeriodRecord[];
+  audit?: AuditEntry[];
   academicYears: AcademicYearRecord[];
   students: StudentHistoryRecord[];
   education: EducationHistoryRecord[];
@@ -130,6 +142,9 @@ export interface HistoricalFilterState {
   member?: string;
   status?: string;
   query?: string;
+  personType?: "student" | "teacher" | "member";
+  category?: string;
+  documentType?: string;
 }
 
 export interface HistoricalAccess {

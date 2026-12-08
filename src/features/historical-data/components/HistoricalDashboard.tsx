@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "@tanstack/react-router";
-import { ArrowRight, BookOpenCheck, Building2, GraduationCap, UsersRound } from "lucide-react";
+import { ArrowRight, BookOpenCheck, Building2, GraduationCap, UsersRound, Wallet, ClipboardCheck, Package, Files } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Line, LineChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { t } from "@/i18n";
 import { useScopedPath } from "@/hooks/use-scoped-path";
@@ -14,7 +14,7 @@ import { filterDataset, yearLabel } from "../rules/historicalRules";
 import type { HistoricalFilterState, HistoryCategory } from "../types/historicalData";
 
 const h = t.history;
-const categoryIcons = { students: GraduationCap, education: BookOpenCheck, leadership: UsersRound, departments: Building2 } as const;
+const categoryIcons = { students: GraduationCap, education: BookOpenCheck, leadership: UsersRound, departments: Building2, finance: Wallet, attendance: ClipboardCheck, assets: Package, documents: Files } as const;
 
 export function HistoricalDashboard() {
   const [filters, setFilters] = useState<HistoricalFilterState>({ calendar: "ethiopian" });
@@ -29,7 +29,7 @@ export function HistoricalDashboard() {
       <HistoricalFilters value={filters} onChange={setFilters} calendar={calendar} years={data.academicYears.map((row) => row.year)} fields={["academicYear", "dates"]} />
       <HistoricalSummaryCards data={filtered} />
       <Panel title={h.categories}><ul className="grid min-w-0 gap-3 sm:grid-cols-2 xl:grid-cols-4">
-        {(Object.keys(categoryIcons) as HistoryCategory[]).filter((category) => category === "students" ? filtered.students.length > 0 || data.students.length > 0 : category === "education" ? data.education.length > 0 : category === "leadership" ? data.leadership.length > 0 : data.departments.length > 0).map((category) => {
+        {(Object.keys(categoryIcons) as (keyof typeof categoryIcons)[]).filter((category) => category === "students" ? filtered.students.length > 0 || data.students.length > 0 : category === "education" ? data.education.length > 0 : category === "leadership" ? data.leadership.length > 0 : category === "departments" ? data.departments.length > 0 : (data[category]?.length ?? 0) > 0).map((category) => {
           const Icon = categoryIcons[category];
           return <li key={category} className="min-w-0"><Link to={scope(`/history/${category}`) as NavPath} className="group flex min-h-24 min-w-0 items-center gap-3 rounded-xl border bg-muted/30 p-4 transition-colors hover:border-brand/40 hover:bg-accent">
             <span className="grid h-11 w-11 shrink-0 place-items-center rounded-xl bg-accent text-brand-deep"><Icon className="h-5 w-5" /></span>

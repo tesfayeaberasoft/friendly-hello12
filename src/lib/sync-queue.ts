@@ -1,4 +1,6 @@
+import type { HistoryMutation } from "@/features/historical-data/types/part2";
 import type { TeacherInput } from "@/lib/rules/teacher-registration";
+import type { TaskInput } from '@/lib/rules/tasks';
 import type { Assessment, LessonSchedule, SchoolClass } from "@/types/models";
 import type { ScorePublication } from '@/lib/rules/score-publication';
 import type { Phase3Mutation } from "@/types/phase3";
@@ -33,12 +35,14 @@ export function currentScope(): SyncScope {
 }
 
 export type SyncPayload =
+  | { kind: "history_save"; data: HistoryMutation }
   | { kind: "teacher_save"; data: TeacherInput }
   | { kind: 'score_publish'; data: ScorePublication }
   | { kind: "attendance"; data: AttendanceInput }
   | { kind: "attendance_correct"; data: AttendanceCorrectionInput }
   | { kind: "organization_save"; data: OrganizationChange }
   | { kind: "task_update"; data: { id: string; status: TaskStatus } }
+  | { kind: "task_create"; data: TaskInput }
   | { kind: "asset_issue"; data: AssetIssueInput }
   | { kind: "asset_return"; data: { issueId: string; input: ReturnInput } }
   | { kind: "finance_payment"; data: FinancePaymentInput }
@@ -64,6 +68,7 @@ export type SyncPayload =
 
 function send(p: SyncPayload, clientUuid: string): Promise<ApiResult<unknown>> {
   switch (p.kind) {
+    case "history_save": return api.history.save(p.data, clientUuid);
     case "teacher_save": return api.teachers.save(p.data, clientUuid);
     case 'score_publish': return api.publications.publish(p.data, clientUuid);
     case "organization_save": return api.organization.save(p.data, clientUuid);
@@ -79,6 +84,7 @@ function send(p: SyncPayload, clientUuid: string): Promise<ApiResult<unknown>> {
       return api.attendance.submit({ ...p.data, clientUuid });
     case "task_update":
       return api.tasks.updateStatus(p.data.id, p.data.status, clientUuid);
+    case 'task_create': return api.tasks.create(p.data, clientUuid);
     case "asset_issue":
       return api.assets.issue(p.data, clientUuid);
     case "asset_return":
@@ -135,6 +141,17 @@ interface SyncState {
   clearSynced: () => void;
 }
 
+/** Last successful sync per tenant/user queue key, so the timestamp never crosses schools. */
+export const lastSyncKey = (scopeKey: string) => `${scopeKey}:last-sync`;
+export function recordLastSync(scopeKey: string | null, at = new Date().toISOString()) {
+  if (!scopeKey || typeof localStorage === "undefined") return;
+  try { localStorage.setItem(lastSyncKey(scopeKey), at); } catch { /* storage full: timestamp is advisory */ }
+}
+export function readLastSync(scopeKey: string | null): string | null {
+  if (!scopeKey || typeof localStorage === "undefined") return null;
+  try { return localStorage.getItem(lastSyncKey(scopeKey)); } catch { return null; }
+}
+
 function persistItems(key: string | null, items: SyncItem[]) {
   if (!key || typeof indexedDB === "undefined") return;
   void idbSet(key, items).catch(() => undefined);
@@ -164,6 +181,7 @@ export const useSyncQueue = create<SyncState>()((set, get) => {
     if (!stillCurrent()) return false;
     if (res.ok) {
       update(item.clientUuid, { status: "synced" });
+      recordLastSync(get().scopeKey);
       const payload = item.payload as SyncPayload;
       if (payload.kind === "membership_document_upload") {
         useDb.getState().setStudentDocumentSyncStatus(payload.data.id, "synced");
@@ -295,8 +313,11 @@ export async function submitOrQueue(payload: SyncPayload, label: string): Promis
     if (usingMockApi()) {
       const db = useDb.getState();
       const result = payload.kind === "attendance" ? db.submitAttendance({ ...payload.data, clientUuid: item.clientUuid })
+        : payload.kind === "history_save" ? db.saveHistoryMutation(payload.data)
         : payload.kind === "organization_save" ? db.applyOrganizationChange(payload.data)
-        : payload.kind === "teacher_save" ? db.saveTeacher(payload.data)
+        : payload.kind === "teacher_save" ? db.saveTeacher({ ...payload.data, clientUuid: item.clientUuid })
+        : payload.kind === 'task_create' ? db.addTask({ ...payload.data, clientUuid: item.clientUuid })
+        : payload.kind === 'task_update' ? db.updateTaskStatus(payload.data.id, payload.data.status)
         : payload.kind === "class_save" ? db.saveClass(payload.data)
         : payload.kind === "assessment_save" ? db.saveAssessment(payload.data)
         : payload.kind === 'score_publish' ? db.publishScores(payload.data)
@@ -338,6 +359,7 @@ export async function submitOrQueue(payload: SyncPayload, label: string): Promis
     if (payload.kind === "membership_document_upload" || payload.kind === "membership_document_archive") {
       useDb.getState().setStudentDocumentSyncStatus(payload.data.id, "synced");
     }
+    recordLastSync(queueKey(scope));
     return { ok: true, queued: false };
   }
   if (res.status === 0) {

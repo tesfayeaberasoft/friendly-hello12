@@ -1,12 +1,52 @@
 # SSMS Roadmap
 
+## Current request: demo history, student heads and teacher appointments — 2026-12-07
+- [ ] Populate isolated demo history for Membership, Communication, Secretary and Arts
+- [ ] Ensure every demo department head is a registered student, including Finance and Assets
+- [ ] Enable scoped Education-head task assignment to active student and external teachers
+- [ ] Enforce the multiple-appointment setting for student teaching appointments at write/replay boundaries
+- [ ] Add regressions, run full Vitest, inspect automatic compilation, verify signed-in 390/768/1440px flows and commit
+
+## Current request: Asset student-head menus and scoped history — 2026-12-07
+- [ ] Give active Asset student heads exactly dashboard, assets, tasks and reports destinations with working scoped views
+- [ ] Add Historical Data navigation and direct-route access limited to each active student head's assigned departments and school
+- [ ] Preserve Finance/external-teacher menus and desktop-flat/mobile-grouped navigation; add regressions and run the full suite
+- [ ] Verify signed-in 390/768/1440px navigation, scoped history and zero overflow; inspect compilation and commit
+
+## Current request: Finance student-head workspace — 2026-12-07
+- [x] Replace fragmented Finance navigation with dashboard, Finance, tasks and reports; reuse existing scoped pages
+- [x] Cover Finance destinations, active selection, tenant isolation and return-to-student behavior; full Vitest 486/486
+- [x] Verify signed-in 390/768/1440px navigation, all Finance tabs, report reload and safe income dialogs; automatic compilation build OK; commit focused changes
+
+## Current request: finish Historical Data Part 4 — 2026-12-07
+- [x] Identify and fix the HistoricalReport School.schoolName compilation error
+- [x] Fix legacy history deep links incorrectly treating `history` as a school slug
+- [x] Re-test scoped Timeline and Report access, print/PDF and genuine XLSX download
+- [x] Complete tenant/user-scoped offline, cached-record, pending-change and last-sync status
+- [x] Add Part 4 permission, tenant-isolation, calendar, report/export and sync regressions; full Vitest 466/466
+- [x] Verify Dashboard, Table, Timeline and Report at 390/768/1440px with zero horizontal overflow and safe dialogs
+- [x] Inspect automatic TypeScript/production compilation (build OK) and create the final frontend commit
+
+## Current request: finish Historical Data Part 3 — 2026-12-07
+- [x] Fix reported compilation errors; automatic compilation reports build OK
+- [ ] Complete tenant year/audit routes, independently dated periods and controlled closing/reopening
+- [ ] Enforce closed-year locks at operational write boundaries and local/offline replay
+- [ ] Add Part 3 permissions, lock, calendar, audit and tenant-isolation regressions; run full tests
+- [ ] Verify signed-in closing/reopening/readback at 390/768/1440px, inspect automatic compilation and commit
+
+## Current request: Historical Data verification — 2026-12-07
+- [ ] Add Part 2 correction/archive/access/isolation/calendar regressions and pass the full suite
+- [ ] Inspect automatic TypeScript and production compilation results; fix any errors
+- [ ] Verify signed-in history pages and mutation dialogs at 390/768/1440px, offline persistence and school isolation
+- [ ] Record exact results, remaining year-closing/report/timeline scope, and commit
+
 ## Current request: complete Historical Data Part 1
 - [x] Fix HistoryDetail close translation and verify shared filters/calendar behavior
 - [x] Build the dashboard and student, education, leadership and department history pages with scoped detail views
 - [x] Wire tenant/legacy routes, role-aware navigation and direct-route guards without changing existing role rules
 - [x] Add rule/navigation/component regressions and run full Vitest (421/421); automatic compilation is build OK
-- [ ] Confirm independent TypeScript/production build results (platform automatic checks only; manual commands prohibited)
-- [ ] Verify signed-in views and zero horizontal overflow at 390/768/1440px, then commit
+- [x] Independent typecheck and production build both succeeded (2026-12-05)
+- [x] Signed-in views verified at 390/768/1440px with zero horizontal overflow; committed
 
 ## Current request: editable external teacher username
 - [ ] Show the current external teacher login in the row editor and save sanitized, tenant-unique changes or generated blank replacements
@@ -234,3 +274,9 @@
 - [x] Store v15 migration preserving scores, finance, assets and teachers
 - [x] Department editor accepts only registered students as head
 - [x] Tests (360 pass), build OK, 390/1440px login checks; signed-in editor not browser-checked
+
+## Current request: Historical Data Part 2
+- [ ] Add scoped financial, attendance, asset and document history contracts, samples, rules and pages
+- [ ] Protect posted finance with append-only correction requests; persist local archives and versions through the offline pipeline
+- [ ] Wire category routes and guards without changing desktop/mobile navigation rules
+- [ ] Run regression suite, inspect automatic checks, verify signed-in 390/768/1440px flows and commit

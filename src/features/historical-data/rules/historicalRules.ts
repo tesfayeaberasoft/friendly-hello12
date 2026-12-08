@@ -3,6 +3,7 @@
  * Laravel backend can mirror them. Calendar conversion always goes through the
  * Ethiopian calendar algorithm — never a fixed year offset.
  */
+import { archiveVisible, financeHistoryAllowed, filterFinance, filterAttendance, filterAssets, filterDocuments } from "./part2Rules";
 import type { Role } from "@/types/models";
 import { academicYearDates, formatEthDate, formatGregDate, isoToEth } from "@/lib/ethiopian-calendar";
 import type {
@@ -10,8 +11,9 @@ import type {
   HistoricalFilterState, HistoryCategory, StudentHistoryRecord, EducationHistoryRecord,
   LeadershipHistoryRecord, DepartmentHistoryRecord,
 } from "../types/historicalData";
+import { canSeePeriod } from "./part3Rules";
 
-export const ALL_CATEGORIES: HistoryCategory[] = ["students", "education", "leadership", "departments"];
+export const ALL_CATEGORIES: HistoryCategory[] = ["students", "education", "leadership", "departments", "finance", "attendance", "assets", "documents"];
 const SCHOOL_WIDE: Role[] = ["school_manager", "manager", "secretary"];
 const HEAD_DEPARTMENT: Partial<Record<Role, DepartmentKey>> = {
   membership_head: "membership", education_head: "education", communication_head: "communication",
@@ -19,23 +21,34 @@ const HEAD_DEPARTMENT: Partial<Record<Role, DepartmentKey>> = {
   mezmur: "mezmur", arts_head: "arts", development_head: "development", development: "development",
 };
 
-/** Who may see which historical categories and departments. Students, teachers and unknown roles see nothing. */
-export function historicalAccess(role: Role | undefined): HistoricalAccess {
-  if (!role) return { categories: [], departments: [] };
-  if (SCHOOL_WIDE.includes(role)) return { categories: [...ALL_CATEGORIES], departments: null };
-  const dept = HEAD_DEPARTMENT[role];
-  if (!dept) return { categories: [], departments: [] };
+function departmentHistoryCategories(dept: DepartmentKey): HistoryCategory[] {
   const categories: HistoryCategory[] = ["leadership", "departments"];
   if (dept === "membership") categories.unshift("students");
   if (dept === "education") categories.unshift("students", "education");
-  return { categories, departments: [dept] };
+  if (dept === "finance") categories.push("finance");
+  if (dept === "assets") categories.push("assets");
+  categories.push("attendance", "documents");
+  if (dept === "finance") categories.push("closing");
+  return categories;
 }
 
-export const canViewHistory = (role: Role | undefined) => historicalAccess(role).categories.length > 0;
+/** Students need separately validated active assignments; their saved role alone never grants history. */
+export function historicalAccess(role: Role | undefined, ownDepartments: readonly DepartmentKey[] = []): HistoricalAccess {
+  if (!role) return { categories: [], departments: [] };
+  if (SCHOOL_WIDE.includes(role)) return { categories: [...ALL_CATEGORIES.filter(c => c !== "finance" || financeHistoryAllowed(role)), "closing", ...(role === "secretary" ? [] : ["audit" as const])], departments: null };
+  const dept = HEAD_DEPARTMENT[role];
+  if (dept) return { categories: departmentHistoryCategories(dept), departments: [dept] };
+  if (role !== "student") return { categories: [], departments: [] };
+  const departments = [...new Set(ownDepartments)].filter((item): item is DepartmentKey => item !== "custom");
+  const categories = departments.flatMap(departmentHistoryCategories).filter((item, index, all) => all.indexOf(item) === index);
+  return { categories, departments };
+}
+
+export const canViewHistory = (role: Role | undefined, ownDepartments: readonly DepartmentKey[] = []) => historicalAccess(role, ownDepartments).categories.length > 0;
 
 /** Keeps only records of the active school and the departments the role may review. */
 export function scopeDataset(data: HistoricalDataset, ctx: HistoricalContext): HistoricalDataset {
-  const access = historicalAccess(ctx.role);
+  const access = historicalAccess(ctx.role, ctx.ownDepartments);
   const own = <T extends { tenantId: string; schoolSlug: string }>(rows: T[]) =>
     rows.filter((r) => r.tenantId === ctx.tenantId && r.schoolSlug === ctx.schoolSlug);
   const dept = <T extends { department: DepartmentKey }>(rows: T[]) =>
@@ -43,6 +56,14 @@ export function scopeDataset(data: HistoricalDataset, ctx: HistoricalContext): H
   const allow = (c: HistoryCategory) => access.categories.includes(c);
   const years = access.categories.length ? own(data.academicYears) : [];
   return {
+    ...(data.financialYears ? { financialYears: allow("finance") ? own(data.financialYears) : [] } : {}),
+    ...(data.finance ? { finance: allow("finance") ? own(data.finance) : [] } : {}),
+    ...(data.corrections ? { corrections: allow("finance") ? own(data.corrections) : [] } : {}),
+    ...(data.attendance ? { attendance: allow("attendance") ? dept(own(data.attendance)) : [] } : {}),
+    ...(data.assets ? { assets: allow("assets") ? dept(own(data.assets)) : [] } : {}),
+    ...(data.documents ? { documents: allow("documents") ? data.documents.filter(r => archiveVisible(r, ctx)) : [] } : {}),
+    ...(data.periods ? { periods: own(data.periods).filter(p => canSeePeriod(p.kind, ctx.role)) } : {}),
+    ...(data.audit ? { audit: allow("audit") ? own(data.audit) : [] } : {}),
     academicYears: years,
     students: allow("students") ? own(data.students) : [],
     education: allow("education") ? own(data.education) : [],
@@ -122,6 +143,12 @@ export function filterDataset(data: HistoricalDataset, f: HistoricalFilterState)
     return (!f.academicYear || year === f.academicYear) && (!f.from || dates.calendarEndDate >= f.from) && (!f.to || dates.startDate <= f.to);
   };
   return {
+    ...(data.financialYears ? { financialYears: data.financialYears.filter(r => !f.financialYear || r.year === f.financialYear) } : {}),
+    ...(data.finance ? { finance: filterFinance(data.finance, f) } : {}),
+    ...(data.corrections ? { corrections: data.corrections.filter(r => filterFinance(data.finance ?? [], f).some(o => o.id === r.originalId)) } : {}),
+    ...(data.attendance ? { attendance: filterAttendance(data.attendance, f) } : {}),
+    ...(data.assets ? { assets: filterAssets(data.assets, f) } : {}),
+    ...(data.documents ? { documents: filterDocuments(data.documents, f) } : {}),
     academicYears: data.academicYears.filter((row) => yearVisible(row.year)),
     students: filterStudents(data.students, f),
     education: filterEducation(data.education, f),
@@ -137,9 +164,9 @@ export function historySummary(data: HistoricalDataset) {
   return {
     students: data.students.length,
     years: data.academicYears.length,
-    financial: data.counts.financialReports,
+    financial: data.finance ? new Set(data.finance.filter(r => r.status === "posted").map(r => r.financialYear)).size : data.counts.financialReports,
     leadership: data.leadership.length,
-    documents: data.counts.archivedDocuments,
+    documents: data.documents ? data.documents.filter(r => r.status === "archived").length : data.counts.archivedDocuments,
     departments: data.departments.length,
   };
 }

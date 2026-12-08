@@ -1,0 +1,5 @@
+# Student department workspaces
+
+- Finance student heads use four top-level destinations in the existing department route: dashboard (`dashboard`, absent tab or legacy `overview`), Finance (`finance-overview` and existing financial tabs), tasks (`department-tasks`), and reports (`department-report`); this keeps operational tabs inside Finance rather than fragmenting the global menu.
+- Render the existing role-aware DashboardPage, FinancePage, TasksPage and ReportsPage inside the validated DepartmentWorkspaceContext; this reuses scoped behavior without changing the saved student identity.
+- Asset student heads mirror that four-destination pattern with dashboard (`dashboard`, absent tab or legacy `overview`), assets (`assets-overview` and existing asset tabs), tasks (`department-tasks`) and reports (`department-report`); Historical Data is a separate scoped read route, not an operational Asset tab.
