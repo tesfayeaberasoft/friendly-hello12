@@ -2,7 +2,7 @@ import { studentYearLocked } from "@/lib/rules/student-years";
 import type { HistoryMutation } from "@/features/historical-data/types/part2";
 import { historyMutationError } from "@/features/historical-data/rules/part2Rules";
 import { historicalRawData } from "@/features/historical-data/services/historicalDataService";
-import { datePeriodLocked, isPeriodLocked } from "@/features/historical-data/rules/part3Rules";
+import { datePeriodLocked, isPeriodLocked, financialEntryError } from "@/features/historical-data/rules/part3Rules";
 import { academicYearOf } from "@/features/historical-data/rules/historicalRules";
 import type { PeriodKind } from "@/features/historical-data/types/part3";
 import { toast } from "sonner";
@@ -609,9 +609,9 @@ interface DbActions {
   addDepartment: (d: Omit<Department, "id">) => void;
   addDepartmentMember: (m: Omit<DepartmentMember, "id">) => void;
   removeDepartmentMember: (id: string) => void;
-  addProject: (p: Omit<DevProject, "id" | "spent" | "progress">) => void;
+  addProject: (p: Omit<DevProject, "id" | "spent" | "progress">) => Result<void>;
   updateProjectProgress: (projectId: string, progress: number, note: string) => void;
-  updateProject: (id: string, patch: Partial<DevProject>) => void;
+  updateProject: (id: string, patch: Partial<DevProject>) => Result<void>;
   addMezmur: (m: Omit<Mezmur, "id" | "createdAt">) => Mezmur;
   updateMezmur: (id: string, patch: Partial<Mezmur>) => void;
   addPractice: (p: Omit<PracticeSchedule, "id">) => void;
@@ -619,8 +619,8 @@ interface DbActions {
   updateArtsProgram: (id: string, patch: Partial<ArtsProgram>) => void;
 
   // Events, tasks, announcements
-  addEvent: (e: Omit<SchoolEvent, "id">) => void;
-  updateEvent: (id: string, patch: Partial<SchoolEvent>) => void;
+  addEvent: (e: Omit<SchoolEvent, "id">) => Result<void>;
+  updateEvent: (id: string, patch: Partial<SchoolEvent>) => Result<void>;
   addTask: (tk: TaskInput) => Result<Task>;
   updateTaskStatus: (id: string, status: TaskStatus) => Result;
   addAnnouncement: (a: Omit<Announcement, "id" | "createdAt" | "readBy" | "authorId" | "authorName">) => Result<Announcement>;
@@ -831,6 +831,13 @@ export const useDb = create<DbState>()(
         const data = historicalRawData(ctx, state.historyMutations, state);
         const year = yearId ? state.academicYears.find(y => y.id === yearId) : undefined;
         return year ? isPeriodLocked(data, ctx, kind, academicYearOf(year.startDate)) : date ? datePeriodLocked(data, ctx, kind, date) : false;
+      };
+      const financeDateError = (date: string): string | null => {
+        const state = get();
+        if (!state.tenantId || !state.tenantSlug || !schoolActor(state)) return t.history.errors.denied;
+        const ctx = { tenantId: state.tenantId, schoolSlug: state.tenantSlug, role: schoolActor(state)?.role };
+        const error = financialEntryError(historicalRawData(ctx, state.historyMutations, state), ctx, date);
+        return error ? t.history.errors[error] : null;
       };
       const classLocked = (id: string | undefined) => lockedYear("academic", get().classes.find(c => c.id === id)?.academicYearId);
       const studentLocked = (id: string) => classLocked(get().students.find(s => s.id === id)?.classId);
@@ -1884,7 +1891,8 @@ export const useDb = create<DbState>()(
         },
 
         addTransaction: (input) => {
-          if (lockedYear("financial", undefined, input.date)) return fail(t.history.errors.locked);
+          const periodError = financeDateError(input.date);
+          if (periodError) return fail(periodError);
           if (!(input.amount > 0)) return fail(t.errors.amountInvalid);
           const { clientUuid: _c, ...rest } = input;
           const tx: Transaction = {
@@ -1940,7 +1948,8 @@ export const useDb = create<DbState>()(
         reverseTransaction: (id, reason) => {
           const original = get().transactions.find((x) => x.id === id);
           if (!original) return fail(t.errors.notFound);
-          if (lockedYear("financial", undefined, original.date) || lockedYear("financial", undefined, todayIso())) return fail(t.history.errors.locked);
+          const periodError = financeDateError(original.date) ?? financeDateError(todayIso());
+          if (periodError) return fail(periodError);
           const err = validateCorrection(original, "Reversal", reason);
           if (err) return fail(correctionMessage[err]);
           const by = useAuth.getState().userId ?? "system";
@@ -1955,7 +1964,8 @@ export const useDb = create<DbState>()(
         adjustTransaction: (id, input) => {
           const original = get().transactions.find((x) => x.id === id);
           if (!original) return fail(t.errors.notFound);
-          if (lockedYear("financial", undefined, original.date) || lockedYear("financial", undefined, todayIso())) return fail(t.history.errors.locked);
+          const periodError = financeDateError(original.date) ?? financeDateError(todayIso());
+          if (periodError) return fail(periodError);
           const err = validateCorrection(original, "Adjustment", input.reason, input.amount);
           if (err) return fail(correctionMessage[err]);
           const by = useAuth.getState().userId ?? "system";
@@ -1986,7 +1996,8 @@ export const useDb = create<DbState>()(
           return ok(adj);
         },
         transferFunds: ({ fromId, toId, amount, date, description }) => {
-          if (lockedYear("financial", undefined, date)) return fail(t.history.errors.locked);
+          const periodError = financeDateError(date);
+          if (periodError) return fail(periodError);
           if (fromId === toId) return fail(t.errors.sameAccount);
           if (!(amount > 0)) return fail(t.errors.amountInvalid);
           const by = useAuth.getState().userId ?? "system";
@@ -2188,9 +2199,13 @@ export const useDb = create<DbState>()(
           audit("መምሪያዎች", "አባል ማስወገድ", "መምሪያ", m?.departmentId ?? "", m?.name ?? "");
         },
         addProject: (p) => {
+          if (p.tenant_id && p.tenant_id !== get().tenantId) return fail(t.history.errors.denied);
+          const periodError = financeDateError(p.startDate);
+          if (periodError) return fail(periodError);
           const tid = get().tenantId;
           set((s) => ({ devProjects: [{ ...p, ...(tid ? { tenant_id: tid } : {}), id: uuid(), spent: 0, progress: 0 }, ...s.devProjects] }));
           audit("ልማት", "መፍጠር", "ፕሮጀክት", "-", p.title);
+          return ok(undefined);
         },
         updateProjectProgress: (projectId, progress, note) => {
           const actor = currentActor(get().users);
@@ -2204,7 +2219,15 @@ export const useDb = create<DbState>()(
           }));
           audit("ልማት", "ሂደት ማሻሻል", "ፕሮጀክት", projectId, `ሂደት ${clamped}% ደረሰ`);
         },
-        updateProject: (id, patch) => set((s) => ({ devProjects: s.devProjects.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
+        updateProject: (id, patch) => {
+          const original = get().devProjects.find(p => p.id === id);
+          if (!original) return fail(t.errors.notFound);
+          if (original.tenant_id && original.tenant_id !== get().tenantId || patch.tenant_id && patch.tenant_id !== get().tenantId) return fail(t.history.errors.denied);
+          const periodError = financeDateError(original.startDate) ?? financeDateError(patch.startDate ?? original.startDate);
+          if (periodError) return fail(periodError);
+          set(s => ({ devProjects: s.devProjects.map(p => p.id === id ? { ...p, ...patch } : p) }));
+          return ok(undefined);
+        },
         addMezmur: (m) => {
           const mz: Mezmur = { ...m, id: uuid(), createdAt: todayIso() };
           set((s) => ({ mezmurs: [mz, ...s.mezmurs] }));
@@ -2220,10 +2243,20 @@ export const useDb = create<DbState>()(
         updateArtsProgram: (id, patch) => set((s) => ({ artsPrograms: s.artsPrograms.map((p) => (p.id === id ? { ...p, ...patch } : p)) })),
 
         addEvent: (e) => {
+          const periodError = financeDateError(e.startDate);
+          if (periodError) return fail(periodError);
           set((s) => ({ events: [...s.events, { ...e, id: uuid() }] }));
           audit("ዝግጅቶች", "መፍጠር", "ዝግጅት", "-", e.title);
+          return ok(undefined);
         },
-        updateEvent: (id, patch) => set((s) => ({ events: s.events.map((e) => (e.id === id ? { ...e, ...patch } : e)) })),
+        updateEvent: (id, patch) => {
+          const original = get().events.find(e => e.id === id);
+          if (!original) return fail(t.errors.notFound);
+          const periodError = financeDateError(original.startDate) ?? financeDateError(patch.startDate ?? original.startDate);
+          if (periodError) return fail(periodError);
+          set(s => ({ events: s.events.map(e => e.id === id ? { ...e, ...patch } : e) }));
+          return ok(undefined);
+        },
         addTask: (tk) => {
           const state = get();
           const actor = schoolActor(state, 'education');

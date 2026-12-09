@@ -1,5 +1,15 @@
 # SSMS final verification
 
+## Budget-year indicators and write guards — 2026-12-09
+- Operational notices display all explicitly school-managed open financial periods. Current closure timestamps follow validated append-only events, clear on reopen and refresh on re-close. Legacy timestamps derive from closing events; notices expire after 28 days without unlocking the year. Untouched demonstration years do not authorize real finance writes or receive live open badges.
+- Income/expense, transfer and correction creation require an owned defined open financial period. Project/event budget allocations use their start date; edits recheck original and proposed start dates. Callers keep editors open on rejection. The payment mock adapter independently revalidates the period when queued payments replay.
+- Transaction projection no longer creates financial-year definitions; unmatched legacy transactions remain in historical records. Academic-year rules, stored ledger amounts and historical locks are preserved.
+- Full Vitest: **64 files, 587/587 passed** with two workers. Fifteen new regressions cover multiple years, 28-day boundary, immutable timestamps, reopen/re-close, legacy fallback, sample eligibility, owned date boundaries, income/expense rejection, no automatic years, budget edit guards, persisted timestamps, queued-payment rejection and stale sessions. Existing React act warnings remain.
+- Latest automatic compilation: **build OK**, 2026-12-09T07:36:55Z; git diff --check passed. Separate manual TypeScript/production builds were not run because environment instructions prohibit them.
+- Fresh signed-in chairperson browser flows opened 2019 and 2020 and closed 2020 through actual administration forms at 390×844, 768×1024 and 1440×1000. Finance reflected both years and the closure with zero horizontal overflow and zero page errors. Subsequent sample-eligibility refinement is covered by regression tests; a repeat browser pass after that refinement remains incomplete.
+- Remaining: finance-actor form submission, browser reopen/re-close and offline readback. The attempted finance login did not expose recording controls; that browser flow was not verified. Credits ran out before investigation could continue. Rule/store persistence and queued-payment closure rejection are verified by tests, not claimed as browser results. No cross-device/server enforcement is claimed.
+- Browser scripts/screenshots are temporary under /tmp/browser/budget. No credentials or browser storage were added to the project; existing content-route metadata was inspected and no new content route or image was introduced.
+
 ## Final year-isolation and viewport sign-off — 2026-12-09
 - Starting tree was clean. The preceding attendance, dashboard-count, responsibility-label and Membership contribution fixes were already committed as `82dc953`; this request changes verification documentation only.
 - Full Vitest: **63 files, 572/572 passed, zero failures**, with two workers. Existing React `act(...)` warnings remain; this is not a warning-free run. `git diff --check` passed.
