@@ -1,5 +1,62 @@
 # SSMS Roadmap
 
+## Current request: complete viewport verification and final commit — 2026-12-09
+- [x] Full Vitest: 63 files, 572/572 passed; automatic compilation build OK (2026-12-09T05:54:57Z)
+- [x] Fresh chairperson and registered student Membership-head sessions at 390/768/1440px: 167 checks, zero page overflow/errors, flat desktop/grouped small-screen menus, arrows/drag/wheel and phone touch scrolling, safe dialogs and offline profile/reload
+- [x] Finalize verified year-isolation/Membership entries and record results in VERIFICATION.md; commit this sign-off
+- Blocked: separate manual TypeScript/production builds are prohibited; automatic compilation only is verified. No application behavior changed in this verification request; prior application changes were already committed at 82dc953.
+
+## Current request: year-isolated attendance and dashboard counts — 2026-12-08
+- [x] Resolve attendance rosters by tenant, academic-year enrollment and class at display and save boundaries
+- [x] Scope Chairperson and Membership dashboard counts to the active open year and show its name
+- [x] Format department-specific student responsibilities and hide Membership profile contributions
+- [x] Rule regressions and full Vitest 572/572; automatic compilation build OK
+- [x] Signed-in menus, scroll controls and dialogs verified at 390/768/1440px on 2026-12-09; application changes already committed at 82dc953, final verification recorded separately
+
+## Current request: Membership student tools completion — 2026-12-08
+- [x] Reuse the year-scoped Students page in the Membership members view and make profile dialogs use the fixed-header/body/footer pattern
+- [x] Year, promotion, responsibility, tenant and Membership wiring regressions pass in full Vitest 572/572
+- [x] Signed-in 390/768/1440px import/promotion dialogs, navigation and overflow verified; lock enforcement covered by passing regressions, not a new browser closing/reopening flow; automatic compilation build OK
+- [x] Exact results recorded in VERIFICATION.md; prior application changes already committed, final sign-off committed separately
+
+## Current request: new-school attendance and Secretary history — 2026-12-08
+- [x] Trace live attendance and Secretary archive/document projections into Historical Data for newly registered schools
+- [x] Project attendance sessions and Secretary documents/minutes with tenant-owned stable IDs, normalized dates, missing-year options, and single timeline/report events; keep Secretary projections read-only here and operational files/revisions in Secretary
+- [x] Add six new-school attendance/documents, year-filter, authorization, timeline/report and IndexedDB regressions; full Vitest 557/557 (62 files)
+- [x] Sign in to an isolated newly registered school, save attendance and a Secretary document through actual forms, read both back at 390/768/1440px with zero horizontal overflow and viewport-safe details; verify timeline and offline cached readback, zero page errors; automatic compilation build OK
+- [ ] Independent TypeScript/production commands remain prohibited by this environment; only automatic compilation verified
+- [x] Commit the completed changes and report exact verification results in Amharic
+
+## Current request: announcement regression and final verification
+- [x] Fix six announcement failures with defensive live-history projection and two incomplete-student regressions; targeted 35/35 passed
+- [x] Full Vitest rerun 551/551 (61 files), zero failures; automatic compilation reports build OK
+- [x] Signed-in Baja 390/768/1440px: zero horizontal overflow, both scroll helpers, viewport-safe details, proportional desktop sizing, existing flat desktop/grouped small-screen navigation, and 2019 school-owned student records
+- [x] Offline cached history/filtering and online reload at all three widths; 390px announcement persisted in scoped IndexedDB, replay marked synced and UI readback remained a single record
+- [ ] Independent tsgo/production commands: blocked by environment prohibition on manual builds/typechecks; automatic build OK only
+- [ ] Apply the final minor visual adjustment once its specific detail is provided; the uploaded checklist does not identify it
+- [x] Record the final verification in a descriptive Git commit and report results in Amharic
+
+## Current request: live historical records — 2026-12-08
+- [x] Project school-owned students, leadership, department activities and asset lifecycle records into history
+- [x] Live history and attendance-session regressions pass in the 551-test suite
+- [x] Automatic compilation build OK; signed-in 390/768/1440px history verified (independent production checks blocked as noted above)
+- [x] Prior changes already committed at request start; final verification recorded in this request
+
+## Current request: tenant-login tests and department year alignment — 2026-12-08
+- [ ] Fix the four tenant-login regressions using a school-owned active academic year
+- [ ] Connect academic/budget-year visibility, finance filtering, and closed-year enforcement across department pages
+- [ ] Add focused regressions and run the full Vitest suite; inspect automatic compilation
+- [ ] Verify signed-in year closing and department pages at 390/768/1440px with no horizontal overflow
+- [ ] Commit the completed changes
+
+## Current request: desktop form and content-fitted detail windows — 2026-12-08
+- [x] Capture actual 390/768/1440px registration-window baseline
+- [x] Apply shared desktop-only attendance-width forms and content-fitted inspection windows without changing tablet/phone sizing or domain workflows
+- [x] Add two interaction regressions; full Vitest 525/525 passed and automatic compilation reports build OK
+- [x] Verify signed-in registration/event/announcement/task forms and finance details at 390/768/1440px; preserved 390px phone and 672px tablet registration widths, 896px desktop forms, no horizontal overflow; verify teacher reference and student attendance at 896px
+- [x] Save repeatable browser checks and commit focused presentation changes
+- [ ] Independent TypeScript/production commands are prohibited by this environment; report automatic compilation only
+
 ## Current request: shared horizontal tab scrolling — 2026-12-08
 - [x] Add shared edge controls, smooth scrolling, native touch/trackpad and mouse drag to all existing horizontal navigation strips
 - [x] Preserve navigation, scoped workflows and dictionaries; six interaction regressions and full Vitest 523/523 passed
@@ -294,3 +351,9 @@
 - [ ] Protect posted finance with append-only correction requests; persist local archives and versions through the offline pipeline
 - [ ] Wire category routes and guards without changing desktop/mobile navigation rules
 - [ ] Run regression suite, inspect automatic checks, verify signed-in 390/768/1440px flows and commit
+
+## Current request: year-scoped student import and promotion — 2026-12-08
+- [ ] Enable Membership-head import/promotion and year-only student viewing with closed-year protection
+- [ ] Preserve source enrollments, mirror destination membership enrollment, and show active responsibilities without duplicating appointments
+- [ ] Add regressions, run full tests and production verification, and check signed-in 390/768/1440px flows
+- [ ] Commit focused changes and report verified results

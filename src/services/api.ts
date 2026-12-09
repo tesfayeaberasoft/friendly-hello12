@@ -21,7 +21,7 @@ import { checkTenantLogin, findAssignedManager } from "@/lib/rules/login";
 import { DEMO_PASSWORD } from "@/data/mock";
 import { t } from "@/i18n";
 import { uuid } from "@/lib/format";
-import type { Announcement, Assessment, AttendanceRecord, AttendanceSession, AttendanceSource, OrganizationChange, AssetIssue, LessonSchedule, TaskStatus, User } from "@/types/models";
+import type { Announcement, Assessment, AttendanceRecord, AttendanceSession, AttendanceSource, OrganizationChange, AssetIssue, LessonSchedule, TaskStatus, User, Weekday } from "@/types/models";
 import type { Student } from "@/types/models";
 import type { LeadershipAssignment, LeadershipPolicy, LeadershipPosition } from "@/features/leadership/types/leadership.types";
 import type { ReturnInput } from "@/lib/rules/assets";
@@ -422,6 +422,8 @@ export interface AttendanceInput {
   date: string;
   sessionName: string;
   scheduleId?: string;
+  day?: Weekday;
+  time?: string;
   records: AttendanceRecord[];
   clientUuid?: string;
 }

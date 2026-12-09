@@ -623,6 +623,7 @@ export function MembershipLifecycle({ mode = "membership", departmentId, addLabe
           }
         }}>
           {leaderAction && <SafeDialogContent
+            sizing="form"
             data-testid="leader-action-dialog"
             className="z-[61] mx-auto max-h-[90vh] w-[calc(100%-2rem)] max-w-lg sm:max-w-2xl"
             overlayClassName="z-[60]"

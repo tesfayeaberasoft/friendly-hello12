@@ -22,7 +22,7 @@ export function Action({children,onClick,disabled=false}: {children:ReactNode;on
 
 /** Create/edit form: centered modal on tablet/desktop, bottom sheet on phones. */
 export function Editor({title,close,submit,busy,children}: {title:string;close:()=>void;submit:()=>Promise<void>|void;busy:boolean;children:ReactNode}) {
- return <Dialog open onOpenChange={v=>{if(!v&&!busy)close();}}><SafeDialogContent><DialogHeader className={safeDialog.header}><DialogTitle>{title}</DialogTitle><DialogDescription>{f.formHint}</DialogDescription></DialogHeader>
+ return <Dialog open onOpenChange={v=>{if(!v&&!busy)close();}}><SafeDialogContent sizing="form"><DialogHeader className={safeDialog.header}><DialogTitle>{title}</DialogTitle><DialogDescription>{f.formHint}</DialogDescription></DialogHeader>
  <form className="flex min-h-0 flex-1 flex-col" onSubmit={e=>{e.preventDefault();if(!busy)void submit();}}><DialogBody className="space-y-4">{children}</DialogBody>
  <DialogFooter className={safeDialog.footer}><Button type="button" variant="outline" className="tap min-h-11 flex-1 md:flex-none" disabled={busy} onClick={close}>{f.cancel}</Button><Button className="tap min-h-11 flex-1 md:flex-none" disabled={busy}>{busy?f.saving:f.save}</Button></DialogFooter></form></SafeDialogContent></Dialog>;
 }
@@ -72,7 +72,7 @@ const filled=(c:ReactNode)=>c!==null&&c!==undefined&&c!==false&&c!=='';
 /** Built-in detail modal: every column as a labelled field, the row's actions underneath. */
 function RecordDetail({headers,row,hasActions,onClose}:{headers:string[];row:RecordRow;hasActions:boolean;onClose:()=>void}) {
  const last=headers.length-1;const fields=hasActions?row.cells.slice(0,-1):row.cells;const action=hasActions?row.cells[last]:null;
- return <Dialog open onOpenChange={v=>{if(!v)onClose();}}><SafeDialogContent><DialogHeader className={safeDialog.header}><DialogTitle className="break-words [overflow-wrap:anywhere]">{row.cells[0]}</DialogTitle><DialogDescription>{t.detail.hint}</DialogDescription></DialogHeader><DialogBody>
+ return <Dialog open onOpenChange={v=>{if(!v)onClose();}}><SafeDialogContent sizing="detail"><DialogHeader className={safeDialog.header}><DialogTitle className="break-words [overflow-wrap:anywhere]">{row.cells[0]}</DialogTitle><DialogDescription>{t.detail.hint}</DialogDescription></DialogHeader><DialogBody>
  <dl className="grid grid-cols-1 gap-3 sm:grid-cols-2">{fields.map((c,i)=><div key={i} className="min-w-0 rounded-xl bg-muted/60 p-3"><dt className="text-[11px] font-medium text-muted-foreground">{headers[i]}</dt><dd className="mt-0.5 min-w-0 break-words text-sm text-navy [overflow-wrap:anywhere]">{filled(c)?c:'—'}</dd></div>)}</dl>
  </DialogBody>{filled(action)&&action!=='—'&&<DialogFooter className={safeDialog.footer} onClick={e=>{if((e.target as HTMLElement).closest('button'))onClose();}}>{action}</DialogFooter>}
  </SafeDialogContent></Dialog>;
