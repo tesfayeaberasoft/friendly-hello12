@@ -1,5 +1,12 @@
 # SSMS Roadmap
 
+## Current request: budget-year status badges and entry guards — 2026-12-09
+- [ ] Show every tenant-owned open budget year; keep closed notices visible for 28 days and reset them across reopen/re-close cycles
+- [ ] Block income, expense and budget writes for unopened or closed years without implicitly creating budget years
+- [ ] Add lifecycle, tenant-isolation and no-auto-creation regressions; run full Vitest and inspect automatic compilation
+- [ ] Verify signed-in finance workflows at 390/768/1440px, offline behavior and zero horizontal overflow
+- [ ] Update verification records and commit the completed changes
+
 ## Current request: complete viewport verification and final commit — 2026-12-09
 - [x] Full Vitest: 63 files, 572/572 passed; automatic compilation build OK (2026-12-09T05:54:57Z)
 - [x] Fresh chairperson and registered student Membership-head sessions at 390/768/1440px: 167 checks, zero page overflow/errors, flat desktop/grouped small-screen menus, arrows/drag/wheel and phone touch scrolling, safe dialogs and offline profile/reload
