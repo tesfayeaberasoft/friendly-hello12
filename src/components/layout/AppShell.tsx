@@ -1,3 +1,5 @@
+import { ChairpersonReturnLink } from "./ChairpersonReturnLink";
+import { useChairpersonStudent } from '@/context/chairperson-student';
 import { useTeachingWorkspace } from '@/context/teaching-workspace';
 import { useEffect, useState, type ReactNode } from "react";
 import { Link, useRouterState } from "@tanstack/react-router";
@@ -89,6 +91,7 @@ export function SidebarLinks({ items, collapsed }: { items: NavItem[]; collapsed
     const flat = groups.flatMap((g) => items.filter((i) => i.group === g));
     return (
       <nav>
+        <ChairpersonReturnLink collapsed={collapsed} />
         <ul className="space-y-1">{flat.map(link)}</ul>
       </nav>
     );
@@ -96,6 +99,7 @@ export function SidebarLinks({ items, collapsed }: { items: NavItem[]; collapsed
 
   return (
     <nav className="space-y-4">
+      <ChairpersonReturnLink collapsed={collapsed} />
       {groups.map((g) => {
         const list = items.filter((i) => i.group === g);
         if (!list.length) return null;
@@ -221,8 +225,11 @@ export function AppShell({ children }: { children: ReactNode }) {
   const shellTenantId = useDb((s) => s.tenantId);
   const teaching = useTeachingWorkspace();
   const inTeaching = !!teaching;
-  const items = inTeaching ? teachingNavFor(teaching.student, teachersList, shellTenantId, tenantSlug, [], true) : workspaceNavFor(user?.role, inDepartment, selectedAssignment, departments, undefined, !!user?.teacherOnly);
-  const primary = inTeaching ? [...items.filter(item => item.key !== 'ld-back').slice(0, 3), ...items.filter(item => item.key === 'ld-back')] : workspacePrimaryNavFor(user?.role, inDepartment, selectedAssignment, departments, undefined, !!user?.teacherOnly);
+  const studentView = useChairpersonStudent();
+  const rawItems = inTeaching ? teachingNavFor(teaching.student, teachersList, shellTenantId, tenantSlug, [], true) : workspaceNavFor(user?.role, inDepartment, selectedAssignment, departments, undefined, !!user?.teacherOnly);
+  const items = studentView ? rawItems.map(item => ({ ...item, mode: 'student' as const })) : rawItems;
+  const rawPrimary = inTeaching ? [...items.filter(item => item.key !== 'ld-back').slice(0, 3), ...items.filter(item => item.key === 'ld-back')] : workspacePrimaryNavFor(user?.role, inDepartment, selectedAssignment, departments, undefined, !!user?.teacherOnly);
+  const primary = studentView ? rawPrimary.map(item => ({ ...item, mode: 'student' as const })) : rawPrimary;
   const signOut = useAskLogout();
   const wide = !collapsed;
 
@@ -318,7 +325,7 @@ export function AppShell({ children }: { children: ReactNode }) {
         {/* Top app bar (obsidian) */}
         <header className="sticky top-0 z-20 flex h-14 items-center gap-1.5 border-b border-sidebar-border bg-navy-deep/95 px-2 text-navy-foreground backdrop-blur sm:gap-2 sm:px-4 md:h-16 md:px-5">
           <div className="flex min-w-0 flex-1 items-center gap-2.5">
-            <Link to={scope(home) as NavItem["to"]} search={(inTeaching ? { mode: 'teacher' } : {}) as never} className="shrink-0" aria-label={t.nav.dashboard}>
+            <Link to={scope(home) as NavItem["to"]} search={(studentView ? { mode: 'student' } : inTeaching ? { mode: 'teacher' } : {}) as never} className="shrink-0" aria-label={t.nav.dashboard}>
               <SchoolLogo schoolId={school?.id ?? ""} reference={school?.logo_url ?? ""} className="h-9 w-9" />
             </Link>
             <div className="min-w-0 flex-1">
@@ -345,6 +352,7 @@ export function AppShell({ children }: { children: ReactNode }) {
 
       {/* Phone bottom navigation (Android style) */}
       <nav className="fixed inset-x-0 bottom-0 z-40 bg-card/95 pb-safe shadow-bar backdrop-blur md:hidden" aria-label={t.nav.menu}>
+        <ChairpersonReturnLink mobile />
         <ul className="grid grid-cols-5">
           {primary.map((item) => {
             const active = isActive(item.to, item.tab, item.dept, item.key);
@@ -356,14 +364,14 @@ export function AppShell({ children }: { children: ReactNode }) {
                       search={linkSearch(item)}
                   aria-current={active ? "page" : undefined}
                   className={cn(
-                    "press flex min-h-16 flex-col items-center justify-center gap-1 px-0.5 text-[11px] transition-colors",
-                    active ? "font-semibold text-navy" : "font-medium text-muted-foreground",
+                    "press m-1 flex min-h-14 flex-col items-center justify-center gap-1 rounded-2xl px-0.5 text-[11px] transition-colors",
+                    active ? "bg-primary font-semibold text-primary-foreground shadow-md" : "font-medium text-muted-foreground",
                   )}
                 >
                   <span
                     className={cn(
-                      "grid h-8 w-14 place-items-center rounded-full transition-all duration-300",
-                      active ? "bg-accent text-brand-deep" : "bg-transparent",
+                      "grid h-8 w-10 place-items-center rounded-full transition-all duration-300",
+                      active ? "bg-transparent text-primary-foreground" : "bg-transparent text-muted-foreground",
                     )}
                   >
                     <Icon className="h-5 w-5" />
@@ -379,10 +387,10 @@ export function AppShell({ children }: { children: ReactNode }) {
               aria-haspopup="dialog"
               className={cn(
                 "press flex min-h-16 w-full flex-col items-center justify-center gap-1 text-[11px] transition-colors",
-                moreActive ? "font-semibold text-navy" : "font-medium text-muted-foreground",
+                moreActive ? "font-semibold text-brand-deep" : "font-medium text-muted-foreground",
               )}
             >
-              <span className={cn("grid h-8 w-14 place-items-center rounded-full transition-all duration-300", moreActive && "bg-accent text-brand-deep")}>
+              <span className={cn("grid h-8 w-10 place-items-center rounded-full transition-all duration-300", moreActive ? "bg-accent text-brand-deep ring-1 ring-brand/30" : "text-muted-foreground")}>
                 <LayoutGrid className="h-5 w-5" />
               </span>
               {t.nav.more}

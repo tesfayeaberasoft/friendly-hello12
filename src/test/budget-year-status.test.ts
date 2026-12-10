@@ -1,6 +1,6 @@
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EMPTY_HISTORY, historicalRawData } from "@/features/historical-data/services/historicalDataService";
-import { advancePeriod, CLOSED_NOTICE_MS, financialEntryError, periodClosedAt, periodFor, periodId, periodMutationError, periodReportSnapshot, visibleFinancialPeriods, yearDefinitionId } from "@/features/historical-data/rules/part3Rules";
+import { advancePeriod, CLOSED_NOTICE_MS, financialEntryError, periodClosedAt, periodFor, periodId, periodMutationError, periodReportSnapshot, periodYearForDate, visibleFinancialPeriods, yearDefinitionId } from "@/features/historical-data/rules/part3Rules";
 import type { HistoricalDataset } from "@/features/historical-data/types/historicalData";
 import type { YearDefinition } from "@/features/historical-data/types/part3";
 import type { HistoryMutation } from "@/features/historical-data/types/part2";
@@ -103,6 +103,29 @@ describe("financial write boundaries", () => {
     const projected = historicalRawData(ctx, useDb.getState().historyMutations, useDb.getState());
     expect(projected.finance?.some(r => r.id === `live-${result.value.id}`)).toBe(true);
     expect(projected.financialYears?.some(y => y.year === 2027)).toBe(false);
+  });
+  it("records a selected 2020 monthly contribution while 2019 is closed and 2020 is open", () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-09T12:00:00Z"));
+    try {
+      useDb.setState({
+        contributions: [],
+        historyMutations: [...useDb.getState().historyMutations, { kind: "period", record: closed().record, expectedRevision: 2 }],
+      });
+      const db = useDb.getState();
+      const student = db.students[0];
+      const account = db.accounts[0];
+      if (!student || !account) throw new Error("Missing contribution fixtures");
+      expect(useDb.getState().recordContribution({ studentId: student.id, period: "2020-01", amount: 100, accountId: account.id }).ok).toBe(true);
+      const contribution = useDb.getState().contributions[0];
+      const transaction = useDb.getState().transactions[0];
+      expect(contribution).toMatchObject({ studentId: student.id, period: "2020-01", paidDate: "2027-09-12" });
+      expect(transaction).toMatchObject({ type: "Income", date: "2027-09-12", contributorId: student.id });
+      const projected = historicalRawData(ctx, useDb.getState().historyMutations, useDb.getState());
+      expect(periodYearForDate(projected, ctx, "financial", transaction?.date ?? "")).toBe(2020);
+    } finally {
+      vi.useRealTimers();
+    }
   });
   it("blocks closed income and expense even after the notice expires", () => {
     useDb.setState({ historyMutations: [...useDb.getState().historyMutations, { kind: "period", record: closed().record, expectedRevision: 2 }] });

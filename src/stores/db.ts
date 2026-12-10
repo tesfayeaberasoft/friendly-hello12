@@ -1,3 +1,5 @@
+import { ensureSchoolOffice, officePresentationActor, isOfficeChairperson } from '@/lib/rules/school-office';
+import { ensureChairpersonStudent } from '@/lib/rules/chairperson-student';
 import { studentYearLocked } from "@/lib/rules/student-years";
 import type { HistoryMutation } from "@/features/historical-data/types/part2";
 import { historyMutationError } from "@/features/historical-data/rules/part2Rules";
@@ -32,7 +34,7 @@ import * as seed from "@/data/mock";
 import { t } from "@/i18n";
 import { baseStudentUsername, isValidUsername, normalizeUsername, studentUsername, takenUsernames, uniqueUsername } from "@/lib/rules/student-username";
 import { uuid } from "@/lib/format";
-import { academicYearDates, todayIso } from "@/lib/ethiopian-calendar";
+import { academicYearDates, ethToIso, todayIso } from "@/lib/ethiopian-calendar";
 import { addAcademicPeriod, applyAcademicPeriodStatus, stripSeedAcademicYears } from "@/lib/rules/academic-periods";
 import {
   buildReversal,
@@ -475,6 +477,8 @@ export function tenantSeedData(school: (Pick<School, "slug" | "schoolName"> & Pa
   else seedPhase3(data, tenantId);
   if (school && isDemoTenant(school.slug)) completeReportSamples(data, tenantId, school.slug);
   seedDemoDepartmentHeads(data, tenantId, schoolSlug);
+  if (school) ensureChairpersonStudent(data, { id: tenantId, slug: schoolSlug });
+  ensureSchoolOffice(data, { id: tenantId, slug: schoolSlug });
   return data;
 }
 
@@ -762,6 +766,7 @@ export function migrateDbData(persisted: unknown, version: number, tenantSlug: s
   if (version < 17 && tenantSlug) seedDemoDepartmentHeads(data, tenantId, tenantSlug);
   // v18 removes sample academic years that leaked into non-demo schools (unless already used).
   if (version < 18 && tenantSlug && !isDemoTenant(tenantSlug)) stripSeedAcademicYears(data);
+  ensureSchoolOffice(data as DbData, { id: tenantId, slug: schoolSlug });
   return data as DbData;
 }
 
@@ -772,7 +777,8 @@ function schoolActor(state: DbState, operation?: DepartmentKey): User | undefine
   const actor = state.users.find((user) => user.id === session.userId && user.active);
   const tenant = { id: state.tenantId ?? DEFAULT_TENANT_ID, slug: state.tenantSlug ?? DEFAULT_TENANT_SLUG };
   if (!actor || !inTenant(actor, tenant)) return undefined;
-  if (actor.role !== 'student' || !operation) return actor;
+  const effective = officePresentationActor(actor, state, tenant);
+  if (!effective || effective.role !== 'student' || !operation) return effective;
   const department = state.departments.find(d => d.tenant_id === tenant.id && departmentKey(d) === operation && d.active !== false);
   const student = state.students.find(s => s.id === actor.studentId && s.tenantId === tenant.id && s.status === 'active');
   if (!department || !student) return undefined;
@@ -903,6 +909,12 @@ export const useDb = create<DbState>()(
             if (manager && !get().users.some((u) => u.id === manager.id)) {
               set((s) => ({ users: [...s.users, { ...manager, ...(tid ? { tenantId: tid } : {}) }] }));
             }
+            if (school) {
+              const data = { users: get().users.map(u => ({ ...u })), students: [...get().students], academicYears: get().academicYears, departments: get().departments.map(d => ({ ...d })), leadershipPositions: get().leadershipPositions.map(p => ({ ...p })), leadershipAssignments: [...get().leadershipAssignments] };
+              ensureChairpersonStudent(data, { id: tid!, slug: school.slug });
+              ensureSchoolOffice(data, { id: tid!, slug: school.slug });
+              set({ users: data.users, students: data.students, departments: data.departments, leadershipPositions: data.leadershipPositions, leadershipAssignments: data.leadershipAssignments });
+            }
             return;
           }
           activeDbKey = nextKey;
@@ -936,6 +948,12 @@ export const useDb = create<DbState>()(
           }
           if (manager && !get().users.some((u) => u.id === manager.id)) {
             set((s) => ({ users: [...s.users, { ...manager, ...(tid ? { tenantId: tid } : {}) }] }));
+          }
+          if (school) {
+            const data = { users: get().users.map(u => ({ ...u })), students: [...get().students], academicYears: get().academicYears, departments: get().departments.map(d => ({ ...d })), leadershipPositions: get().leadershipPositions.map(p => ({ ...p })), leadershipAssignments: [...get().leadershipAssignments] };
+            ensureChairpersonStudent(data, { id: tid!, slug: school.slug });
+              ensureSchoolOffice(data, { id: tid!, slug: school.slug });
+            set({ users: data.users, students: data.students, departments: data.departments, leadershipPositions: data.leadershipPositions, leadershipAssignments: data.leadershipAssignments });
           }
         },
         resetDemo: () => {
@@ -1015,7 +1033,7 @@ export const useDb = create<DbState>()(
         setLeaderAccountActive: (studentId, active, reason) => {
           const state = get();
           const target = leadershipAccountTarget(state, studentId);
-          if (!target || !target.account) return fail(t.toast.noPermission);
+          if (!target || !target.account || isOfficeChairperson(state, studentId, { id: state.tenantId ?? DEFAULT_TENANT_ID, slug: state.tenantSlug ?? DEFAULT_TENANT_SLUG })) return fail(t.toast.noPermission);
           const account = target.account;
           if (!reason.trim()) return fail(t.validation.invalid);
           if (account.active === active) return ok(undefined);
@@ -1067,7 +1085,7 @@ export const useDb = create<DbState>()(
         resetLeaderPassword: (studentId, temporaryPassword) => {
           const state = get();
           const target = leadershipAccountTarget(state, studentId);
-          if (!target || !target.account) return fail(t.toast.noPermission);
+          if (!target || !target.account || isOfficeChairperson(state, studentId, { id: state.tenantId ?? DEFAULT_TENANT_ID, slug: state.tenantSlug ?? DEFAULT_TENANT_SLUG })) return fail(t.toast.noPermission);
           const accountTarget = target.account;
           if (temporaryPassword.trim().length < 4) return fail(t.validation.invalid);
           if (accountTarget.password === temporaryPassword && target.student.password === temporaryPassword) return ok(undefined);
@@ -1313,7 +1331,7 @@ export const useDb = create<DbState>()(
         updateStudent: (id, patch, academicYearId) => {
           const state = get();
           const existing = state.students.find(st => st.id === id);
-          const sourceYear = academicYearId ?? state.classes.find(c => c.id === existing?.classId)?.academicYearId;
+          const sourceYear = academicYearId ?? state.classes.find(c => c.id === existing?.classId)?.academicYearId ?? state.classes.find(c => c.id === patch.classId)?.academicYearId;
           if (blockVoid(studentYearLocked(state, sourceYear) || classLocked(patch.classId) || !!patch.enrollments && patch.enrollments.some(e => {
             const prior = existing?.enrollments.find(p => p.academicYearId === e.academicYearId);
             return JSON.stringify(prior) !== JSON.stringify(e) && studentYearLocked(state, e.academicYearId);
@@ -1537,7 +1555,7 @@ export const useDb = create<DbState>()(
           if (!actor || !can(actor.role, "leadership.manage")) return fail(t.toast.noPermission);
           if (!input.name.trim() || !state.departments.some((department) => department.id === input.departmentId && (!state.tenantSlug || department.tenant_id === tenantId))) return fail(t.validation.invalid);
           const existing = state.leadershipPositions.find((position) => position.id === input.id && position.tenant_id === tenantId);
-          const row: LeadershipPosition = { ...input, name: input.name.trim(), tenant_id: tenantId };
+          const row: LeadershipPosition = { ...input, ...(existing?.officeRole ? { officeRole: existing.officeRole } : {}), name: existing?.officeRole ? t.organization.officeRoles[existing.officeRole] : input.name.trim(), tenant_id: tenantId };
           set((current) => ({
             leadershipPositions: existing
               ? current.leadershipPositions.map((position) => position.id === row.id ? row : position)
@@ -2028,19 +2046,23 @@ export const useDb = create<DbState>()(
           if (get().contributions.some((c) => c.studentId === studentId && c.period === period)) {
             return fail(t.errors.duplicateContribution);
           }
+          const match = /^(\d{4})-(0[1-9]|1[0-3])$/.exec(period);
+          if (!match) return fail(t.validation.invalid);
+          // The selected Ethiopian month owns the financial date; today's date may belong to another budget year.
+          const contributionDate = ethToIso({ year: Number(match[1]), month: Number(match[2]), day: 1 });
           const st = get().students.find((s) => s.id === studentId);
           const res = get().addTransaction({
             type: "Income",
             accountId,
             categoryId: "fc-contrib",
             amount,
-            date: todayIso(),
+            date: contributionDate,
             description: `ወርሃዊ መዋጮ — ${st?.fullName ?? ""} (${period})`,
             paymentMethod: "cash",
             contributorId: studentId,
           });
           if (!res.ok) return res;
-          const c: Contribution = { id: uuid(), studentId, period, amount, paidDate: todayIso(), transactionId: res.value.id };
+          const c: Contribution = { id: uuid(), studentId, period, amount, paidDate: contributionDate, transactionId: res.value.id };
           set((s) => ({ contributions: [...s.contributions, c] }));
           return ok(undefined);
         },
@@ -2167,7 +2189,7 @@ export const useDb = create<DbState>()(
         },
         applyOrganizationChange: (change) => {
           const state = get();
-          const actor = state.users.find(u => u.id === useAuth.getState().userId);
+          const actor = schoolActor(state);
           if (!can(actor?.role, change.entity === "department" ? "departments.manage" : "divisions.manage")) return fail(t.toast.noPermission);
           const error = organizationError(state, change, state.tenantId ?? DEFAULT_TENANT_ID);
           if (error) return fail(error);

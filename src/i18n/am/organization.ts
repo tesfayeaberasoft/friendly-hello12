@@ -1,4 +1,8 @@
 export const organization = {
+  officeName: "የሰንበት ትምህርት ቤቱ ጽሕፈት ቤት",
+  officeRoles: { chairperson: "የሰንበት ትምህርት ቤቱ ሰብሳቢ", vice_chairperson: "የሰንበት ትምህርት ቤቱ ምክትል ሰብሳቢ", secretary: "ፀሐፊ" },
+  vicePage: "የምክትል ሰብሳቢነቴ ገጽ",
+  vicePageHint: "የምክትል ሰብሳቢ ሹመትዎ ንቁ ነው። የተለየ የሥራ ገጽ ገና አልተዘጋጀም፤ የተማሪነት አገልግሎቶችዎን መጠቀም ይችላሉ።",
   departments: "የአገልግሎት ክፍሎች", departmentsHint: "የክፍሎች አደረጃጀትና ኃላፊዎች",
   divisions: "የትምህርት ምድቦችና ደረጃዎች", divisionsHint: "የትምህርት አደረጃጀት", division: "የትምህርት ምድብ", level: "የትምህርት ደረጃ",
   addDepartment: "አዲስ የአገልግሎት ክፍል", addDivision: "አዲስ የትምህርት ምድብ", addLevel: "አዲስ ደረጃ", head: "የክፍሉ ኃላፊ", unassigned: "አልተመደበም",
@@ -8,7 +12,7 @@ export const organization = {
     { key: "membership", name: "የአባላት ጉዳይ ክፍል", icon: "Users" },
     { key: "education", name: "የትምህርትና ሥልጠና ክፍል", icon: "GraduationCap" },
     { key: "communication", name: "የግንኙነት ክፍል", icon: "Megaphone" },
-    { key: "secretary", name: "የጸሐፊ ክፍል", icon: "FileText" },
+    { key: "secretary", name: "የሰንበት ትምህርት ቤቱ ጽሕፈት ቤት", icon: "FileText" },
     { key: "finance", name: "የፋይናንስ ክፍል", icon: "Wallet" },
     { key: "assets", name: "የንብረት አስተዳደር ክፍል", icon: "Package" },
     { key: "mezmur", name: "የመዝሙር ክፍል", icon: "Music" },
