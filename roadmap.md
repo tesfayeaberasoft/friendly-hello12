@@ -1,5 +1,12 @@
 # SSMS Roadmap
 
+## Current request: Numbered departments and live membership — 2026-12-10
+- [ ] Apply the nine-department order across school and legacy pages without changing record IDs
+- [ ] Derive tenant-owned live member counts from assignments and member records
+- [ ] Remove head selection from Add/Edit while preserving existing appointments
+- [ ] Run focused/full Vitest and verify signed-in 390/768/1440px flows
+- [ ] Record automatic compilation results and commit; manual typecheck/build are prohibited
+
 ## Current request: StudentProfile protection scope and verification — 2026-12-10
 - [x] Move protection and canonical history flags into the profile render scope; preserve account guards
 - [x] Full Vitest: 72 files, 643/643 passed; latest automatic compilation build OK

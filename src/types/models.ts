@@ -284,6 +284,8 @@ export interface Department {
 }
 
 export interface DepartmentMember {
+  /** Legacy rows inherit their activated dataset and parent department ownership. */
+  tenant_id?: string;
   id: string;
   departmentId: string;
   name: string;
